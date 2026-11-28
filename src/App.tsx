@@ -1,17 +1,33 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { ProtectedRoute } from './components/ProtectedRoute'
+import { AuthProvider } from './auth/AuthContext'
+import { AdminLayout } from './layouts/AdminLayout'
+import { LoginPage } from './pages/LoginPage'
+import { DashboardPage } from './pages/DashboardPage'
+import { ChildrenPage } from './pages/ChildrenPage'
+import { CasesPage } from './pages/CasesPage'
+
 function App() {
   return (
-    <main className="flex min-h-screen items-center justify-center">
-      <div className="rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm">
-        <h1 className="text-3xl font-bold text-slate-900">بصمة نور</h1>
-        <p className="mt-3 text-slate-600">
-          لوحة الإدارة — قيد الإنشاء. هذه الصفحة للتأكد من أن الواجهة تعمل
-          بالاتجاه من اليمين إلى اليسار (RTL).
-        </p>
-        <p dir="ltr" className="mt-4 font-mono text-sm text-slate-400">
-          Basma Noor Admin — RTL smoke page
-        </p>
-      </div>
-    </main>
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route
+            element={
+              <ProtectedRoute>
+                <AdminLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<DashboardPage />} />
+            <Route path="children" element={<ChildrenPage />} />
+            <Route path="cases" element={<CasesPage />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   )
 }
 
