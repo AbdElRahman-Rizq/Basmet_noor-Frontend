@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { Logo } from '../components/Logo'
 
 const NAV_ITEMS = [
   { to: '/', label: 'لوحة التحكم', end: true },
@@ -17,11 +18,11 @@ export function AdminLayout() {
   }
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="flex w-60 flex-col border-e border-slate-200 bg-white">
-        <div className="border-b border-slate-200 px-5 py-4">
-          <span className="text-lg font-bold text-slate-900">بصمة نور</span>
-          <span className="mt-0.5 block text-xs text-slate-500">لوحة الإدارة</span>
+    <div className="flex min-h-screen bg-bn-cream">
+      <aside className="flex w-64 flex-col border-e border-bn-border bg-bn-white">
+        <div className="border-b border-bn-border px-5 py-4">
+          <Logo className="h-11 w-auto" />
+          <span className="mt-1 block text-xs font-semibold text-bn-muted">لوحة الإدارة</span>
         </div>
         <nav className="flex-1 space-y-1 p-3">
           {NAV_ITEMS.map((item) => (
@@ -30,10 +31,10 @@ export function AdminLayout() {
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
-                `block rounded-lg px-4 py-2 text-sm font-medium transition ${
+                `block rounded-xl px-4 py-2 text-sm font-bold transition ${
                   isActive
-                    ? 'bg-sky-50 text-sky-700'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    ? 'bg-bn-green-tint text-bn-green-dark'
+                    : 'text-bn-muted hover:bg-bn-cream hover:text-bn-dark'
                 }`
               }
             >
@@ -44,14 +45,18 @@ export function AdminLayout() {
       </aside>
 
       <div className="flex flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-3">
-          <div className="text-sm text-slate-600">
-            {user?.role && <span className="me-2 rounded bg-slate-100 px-2 py-0.5 text-xs">{user.role.name}</span>}
-            <span className="font-medium text-slate-900">{user?.name}</span>
+        <header className="flex items-center justify-between border-b border-bn-border bg-bn-white px-6 py-3">
+          <div className="text-sm text-bn-muted">
+            {user?.role && (
+              <span className="me-2 rounded-lg bg-bn-green-tint px-2 py-0.5 text-xs font-bold text-bn-green-dark">
+                {user.role.name}
+              </span>
+            )}
+            <span className="font-bold text-bn-dark">{user?.name}</span>
           </div>
           <button
             onClick={handleLogout}
-            className="rounded-lg border border-slate-300 px-4 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+            className="bn-btn-secondary !px-5 !py-2 text-sm"
           >
             تسجيل الخروج
           </button>
