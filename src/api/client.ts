@@ -1,5 +1,5 @@
 import { tokenStorage } from './token'
-import type { ApiEnvelope } from './types'
+import type { ApiEnvelope, ApiSuccess, Page, PageMeta } from './types'
 
 const BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 
@@ -17,11 +17,11 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(
+async function execute<T>(
   method: string,
   path: string,
   body?: unknown,
-): Promise<T> {
+): Promise<ApiSuccess<T>> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
   }
@@ -75,11 +75,23 @@ async function request<T>(
     throw new ApiError(response.status, code, message, details)
   }
 
+  return envelope
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const envelope = await execute<T>(method, path, body)
   return envelope.data
+}
+
+async function requestPage<T>(path: string): Promise<Page<T>> {
+  const envelope = await execute<T>('GET', path)
+  return { data: envelope.data, meta: (envelope.meta as PageMeta | null) ?? null }
 }
 
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
+  /** GET that also returns the pagination `meta` of list endpoints. */
+  getPage: <T>(path: string) => requestPage<T>(path),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
