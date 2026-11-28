@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../api'
 import { useAuth } from '../auth/AuthContext'
+import { Logo } from '../components/Logo'
 
 export function LoginPage() {
   const { user, loading, login } = useAuth()
@@ -38,15 +39,18 @@ export function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-        <h1 className="text-center text-2xl font-bold text-slate-900">بصمة نور</h1>
-        <p className="mt-1 text-center text-sm text-slate-500">تسجيل الدخول إلى لوحة الإدارة</p>
+    <main className="flex min-h-screen items-center justify-center bg-bn-cream p-4">
+      <div className="bn-card w-full max-w-md p-8">
+        <div className="flex justify-center">
+          <Logo className="h-16 w-auto" />
+        </div>
+        <h1 className="mt-4 text-center text-2xl">تسجيل الدخول</h1>
+        <p className="mt-1 text-center text-sm text-bn-muted">الدخول إلى لوحة إدارة بصمة نور</p>
 
         {error && (
           <div
             role="alert"
-            className="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            className="mt-6 rounded-xl border border-bn-error/30 bg-bn-error/10 px-4 py-3 text-sm font-semibold text-bn-error"
           >
             {error}
           </div>
@@ -54,7 +58,7 @@ export function LoginPage() {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label htmlFor="identifier" className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="identifier" className="mb-1 block text-sm font-bold text-bn-dark">
               المعرف
             </label>
             <input
@@ -64,11 +68,11 @@ export function LoginPage() {
               required
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+              className="bn-input"
             />
           </div>
           <div>
-            <label htmlFor="password" className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="password" className="mb-1 block text-sm font-bold text-bn-dark">
               كلمة المرور
             </label>
             <input
@@ -78,14 +82,10 @@ export function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+              className="bn-input"
             />
           </div>
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-lg bg-sky-600 px-4 py-2 font-semibold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
-          >
+          <button type="submit" disabled={submitting} className="bn-btn-primary w-full">
             {submitting ? 'جارٍ تسجيل الدخول…' : 'تسجيل الدخول'}
           </button>
         </form>
