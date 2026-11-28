@@ -7,6 +7,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { ChildrenPage } from './pages/ChildrenPage'
 import { ChildDetailPage } from './pages/ChildDetailPage'
 import { CasesPage } from './pages/CasesPage'
+import { CaseDetailPage } from './pages/CaseDetailPage'
 
 function App() {
   return (
@@ -25,6 +26,7 @@ function App() {
             <Route path="children" element={<ChildrenPage />} />
             <Route path="children/:id" element={<ChildDetailPage />} />
             <Route path="cases" element={<CasesPage />} />
+            <Route path="cases/:id" element={<CaseDetailPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

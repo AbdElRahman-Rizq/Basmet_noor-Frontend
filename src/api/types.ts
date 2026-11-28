@@ -95,3 +95,32 @@ export interface ChildDetail extends Child {
   parent_id: string | null
   updated_at: string
 }
+
+/**
+ * Case payload (FormatsCaseFile::caseFilePayload) — same for list and detail.
+ * FROM BACKEND CODE — not yet verified against real rows (database had 0 cases).
+ * `status` is shown as returned; its possible values are not yet known.
+ */
+export interface CaseFile {
+  id: string
+  child_id: string
+  branch_id: string | null
+  specialist_id: string | null
+  assigned_at: string | null
+  assigned_by_user_id: string | null
+  status: string
+  created_at: string
+  updated_at: string
+}
+
+/**
+ * Branch (FormatsBranch). VERIFIED LIVE on GET /branches (meta: null, no pagination).
+ * Requires the `branches.view` permission.
+ */
+export interface Branch {
+  id: string
+  name: string
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
