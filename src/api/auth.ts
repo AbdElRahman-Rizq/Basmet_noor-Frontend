@@ -4,12 +4,15 @@ import type { LoginResponse, User } from './types'
 export const authApi = {
   /**
    * POST /api/v1/login
-   * TODO(verify): endpoint does not exist yet — blocked on backend decision
-   * P-32 (staff identifier: email vs mobile). Wired per spec; fails visibly
-   * with the backend envelope error until implemented.
+   * VERIFIED LIVE: body is { email, password } (email format enforced,
+   * lowercased server-side). Success returns data.token (Sanctum PAT,
+   * token name "admin-ui"). PROVISIONAL pending backend decision P-32 —
+   * the identifier may change to mobile or both.
+   * Failure: 401 INVALID_CREDENTIALS (generic), 422 VALIDATION_ERROR,
+   * rate-limited via throttle:login.
    */
-  login: (identifier: string, password: string) =>
-    api.post<LoginResponse>('/login', { identifier, password }),
+  login: (email: string, password: string) =>
+    api.post<LoginResponse>('/login', { email, password }),
 
   me: () => api.get<User>('/me'),
 

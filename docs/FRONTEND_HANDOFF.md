@@ -144,12 +144,13 @@ basma-noor-frontend/
 
 ## 6. ما هو معلّق / محظور (Blockers)
 
-1. **P-32 — endpoint دخول الموظفين غير موجود.** لا يوجد `POST /api/v1/login`
-   في `routes/api.php` ولا أي `createToken` في `app/`. قرار P-32 ما زال معلقًا
-   (email أم mobile كـ identifier). الواجهة موصولة بالعقد المفترض
-   `{ identifier, password }` → `data.token` (**افتراض غير مُتحقق** —
-   يجب تأكيد شكل الاستجابة عند تنفيذ الـ endpoint). تسجيل الدخول **محظور
-   فعليًا** حتى يُبنى في الـ backend — لا توجد mock tokens.
+1. **P-32 — endpoint دخول الموظفين موجود لكنه مؤقت (PROVISIONAL).**
+   `POST /api/v1/login` نُفّذ في الـ backend كإجراء dev-unblock فقط:
+   يقبل `{ email, password }` (صيغة إيميل إلزامية، يُطبَّع lowercase)،
+   يرجع `data.token` (Sanctum PAT باسم `admin-ui`)، ويفشل بـ 401
+   `INVALID_CREDENTIALS` العامة أو 422 `VALIDATION_ERROR`، مع `throttle:login`.
+   **قد يتغير الـ identifier إلى mobile أو كليهما** عند حسم P-32 — عندها
+   تُحدَّث `authApi.login` و`LoginPage`. الواجهة متوافقة مع العقد الحالي.
 2. **بوابة ولي الأمر** (parent portal) — غير موجودة في الـ backend بعد (P-01).
 3. **واجهة التقييمات** — **تصحيح:** endpoints التقييمات **غير مؤكدة** في الـ backend
    (دفعة الـ catalog ما زالت قيد التنفيذ). النص السابق «الـ endpoints موجودة» كان غير دقيق.

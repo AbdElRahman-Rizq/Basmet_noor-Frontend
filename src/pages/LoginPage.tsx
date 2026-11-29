@@ -11,7 +11,7 @@ export function LoginPage() {
   const location = useLocation()
   const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? '/'
 
-  const [identifier, setIdentifier] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -25,7 +25,7 @@ export function LoginPage() {
     setError(null)
     setSubmitting(true)
     try {
-      await login(identifier.trim(), password)
+      await login(email.trim(), password)
       navigate(from, { replace: true })
     } catch (err) {
       if (err instanceof ApiError) {
@@ -58,16 +58,16 @@ export function LoginPage() {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label htmlFor="identifier" className="mb-1 block text-sm font-bold text-bn-dark">
-              المعرف
+            <label htmlFor="email" className="mb-1 block text-sm font-bold text-bn-dark">
+              البريد الإلكتروني
             </label>
             <input
-              id="identifier"
-              type="text"
-              autoComplete="username"
+              id="email"
+              type="email"
+              autoComplete="email"
               required
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               className="bn-input"
             />
           </div>

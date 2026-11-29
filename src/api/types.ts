@@ -46,9 +46,9 @@ export interface User {
 }
 
 /**
- * Expected shape of POST /api/v1/login.
- * TODO(verify): the staff login endpoint does not exist yet (backend P-32).
- * `data.token` is assumed per Sanctum convention; confirm when the endpoint lands.
+ * Shape of POST /api/v1/login → `data`.
+ * VERIFIED LIVE against LoginController: returns { token } only.
+ * PROVISIONAL pending backend decision P-32 (identifier may change).
  */
 export interface LoginResponse {
   token: string
