@@ -221,10 +221,27 @@ npm run lint     # oxlint (تحذيرات fast-refresh/set-state-in-effect غي�
 
 ### 9.2 التفاصيل — `GET /api/v1/children/{child}`
 
-- الصلاحية: `children.view_all` (البوابة تستخدم `view_all` وليس `children.view`).
+- الصلاحية: `children.view_all` وليس `children.view`. الطريق في `routes/api.php`:
+
+  ```php
+  Route::middleware('can:view,child')
+      ->get('/children/{child}', ShowChildController::class);
+  ```
+
+  والسياسة في `app/Policies/ChildPolicy.php`:
+
+  ```php
+  public function view(User $actor, Child $child): bool
+  {
+      return $this->allows($actor, 'children.view_all');
+  }
+  ```
+
 - 404 `NOT_FOUND` لمعرّف غير موجود أو محذوف حذفًا ناعمًا؛ 403 `FORBIDDEN` بلا صلاحية.
-- `data` = مفاتيح القائمة + `age_recorded_at`, `initial_problem`, `parent_id`,
-  `updated_at`. أي أن التفاصيل تختلف عن القائمة ولا تطابقها.
+- `data` بمفاتيح: `id`, `child_code`, `age`, `nationality`, `neighborhood`,
+  `knowledge_source_id`, `identity_verified`, `created_at`, `age_recorded_at`,
+  `initial_problem`, `parent_id`, `updated_at`. أي أن التفاصيل تختلف عن القائمة
+  ولا تطابقها.
 - لا تُرجع التفاصيل الموافقات ولا `sequence_number`.
 
 ### 9.3 الإنشاء — `POST /api/v1/children`
@@ -244,13 +261,14 @@ npm run lint     # oxlint (تحذيرات fast-refresh/set-state-in-effect غي�
 | `initial_problem` | نعم | string بلا حد أقصى في القواعد |
 | `knowledge_source_id` | لا | nullable uuid موجود في `knowledge_sources` |
 | `parent_id` | لا | nullable uuid موجود في `parents` وغير محذوف؛ omission/`null` = طفل بلا ولي أمر |
-| `age_recorded_at` | لا* | date؛ يقبله الخادم ويستخدمه، لكن الواجهة **لا ترسله** (الافتراضي تاريخ اليوم) |
-| `identity_verified` | لا* | boolean؛ يقبله الخادم، لكن الواجهة **لا ترسله** (الافتراضي `false`) |
+| `age_recorded_at` | لا* | date؛ **server-owned في الواجهة: الواجهة لا ترسلها أبدًا** (الخادم يستخدم تاريخ اليوم افتراضيًا)؛ قد يغلق الـ backend هذا الحقل لاحقًا. |
+| `identity_verified` | لا* | boolean؛ **server-owned في الواجهة: الواجهة لا ترسلها أبدًا** (الافتراضي `false`)؛ قد يغلق الـ backend هذا الحقل لاحقًا. |
 | `consents` | نعم | array بحد أدنى عنصر واحد |
 
-`*` الحقلان مقبولان في قواعد الطلب لأغراض أخرى (الاستيراد/التوافق)، لكن عقد
-الواجهة يمنع إرسالهما. إرسال `child_code` أو `sequence_number` لا يُرفض بـ422
-لأنهما غير موجودين في القواعد؛ يُهمَلان بصمت. لا ترسلهما.
+`*` الحقلان مقبولان في قواعد الطلب ويستخدمهما الخادم إن أُرسلا، لكنهما مملوكان
+للخادم في عقد الواجهة: لا يرسلهما العميل مطلقًا. قد يمنعهما الـ backend نهائيًا في
+دفعة لاحقة. إرسال `child_code` أو `sequence_number` لا يُرفض بـ422 لأنهما غير
+موجودين في القواعد؛ يُهمَلان بصمت. لا ترسلهما.
 
 #### الموافقات (`consents[]`)
 
@@ -269,7 +287,8 @@ npm run lint     # oxlint (تحذيرات fast-refresh/set-state-in-effect غي�
 - الخادم يسجّل `recorded_by_user_id` = المستخدم الحالي و`accepted_by_user_id` = `null`.
 - توليد الرمز: أول حرفين A-Z (بعد uppercase وإهمال غير الحروف الإنجليزية) من كل
   اسم + رقم تسلسلي. لذلك يجب أن يحتوي كل اسم على حرفين A-Z على الأقل، وإلا فشل
-  الطلب بـ`CHILD_NAME_UNCONFIRMABLE`. الأسماء العربية الخالصة لا تولّد رمزًا.
+  الطلب بـ`CHILD_NAME_UNCONFIRMABLE`. **الأسماء العربية الخالصة تفشل اليوم** لأن
+  المولّد لا يجد أي حرف A-Z.
 
 #### أكواد 422 الخاصة بالإنشاء
 
@@ -293,8 +312,16 @@ npm run lint     # oxlint (تحذيرات fast-refresh/set-state-in-effect غي�
 كل عنصر موافقة: `id`, `consent_type_id`, `consent_version`, `accepted_at`,
 `accepted_by_user_id`, `recorded_by_user_id`, `created_at` (بدون نص الموافقة).
 
-**تنبيه:** هذه الاستجابة لا تطابق استجابة التفاصيل؛ فهي تضيف `sequence_number`
-و`consents`، بينما التفاصيل لا تحتويهما.
+**تنبيه:** الاستجابة 201 لا تعيد نفس حمولة `show`. المقارنة الدقيقة:
+
+| العملية | مفاتيح `data` |
+| --- | --- |
+| list | `id`, `child_code`, `age`, `nationality`, `neighborhood`, `knowledge_source_id`, `identity_verified`, `created_at` |
+| show | `id`, `child_code`, `age`, `nationality`, `neighborhood`, `knowledge_source_id`, `identity_verified`, `created_at`, `age_recorded_at`, `initial_problem`, `parent_id`, `updated_at` |
+| create (201) | `id`, `parent_id`, `child_code`, `sequence_number`, `age`, `age_recorded_at`, `nationality`, `neighborhood`, `initial_problem`, `knowledge_source_id`, `identity_verified`, `consents[]`, `created_at`, `updated_at` |
+
+أي أن 201 تضيف `sequence_number` و`consents` فوق حمولة التفاصيل، والتفاصيل لا
+تحتويهما. الواجهة لا يجوز أن تعامل الحمولتين كشكل واحد.
 
 ### 9.4 أنواع الموافقات (من `ConsentTypeSeeder`)
 
@@ -320,10 +347,9 @@ npm run lint     # oxlint (تحذيرات fast-refresh/set-state-in-effect غي�
 
 ### 9.6 مفتوح
 
-- لا يوجد endpoint لقراءة أنواع الموافقات بعد.
-- لا يوجد مصدر خيارات لـ`knowledge_source_id` في الواجهة (`GET /knowledge-sources`
-  موجود لكنه يتطلب `lookups.view` وغير مربوط، ولا يوجد له ملف API في الواجهة).
-- لا يوجد lookup لولي الأمر (`parent_id`) في الواجهة.
-- مفاتيح الصلاحيات موجودة في `User.permissions` لكنها غير مستخدمة لإخفاء/تعطيل
-  عناصر الواجهة.
-- TypeScript ليس strict (`tsconfig.app.json` بلا `"strict": true`).
+- نص الموافقة القانوني غير معتمد من المركز بعد (D-050)؛ الأسماء الحالية
+  Placeholders ولا يجوز تسجيل موافقات حقيقية قبل وصول الصياغة المعتمدة.
+- لا يوجد endpoint لقراءة أنواع الموافقات، لذا لا يمكن جلب `consent_type_id`
+  أو النص/الإصدار المعتمد من الواجهة.
+- قاعدة الأسماء اللاتينية (حرفان A-Z على الأقل في كل اسم) تحتاج قرار منتج؛
+  الأسماء العربية الخالصة تفشل اليوم بـ`CHILD_NAME_UNCONFIRMABLE`.
