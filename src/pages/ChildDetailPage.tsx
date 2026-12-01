@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError, childrenApi } from '../api'
 import type { ChildDetail } from '../api'
+import { Field } from '../components/Field'
 import { EMPTY_VALUE, formatDate, formatDateTime, formatValue } from '../lib/format'
 
 interface Result {
@@ -19,15 +19,6 @@ function errorMessage(err: unknown): string {
     return err.message
   }
   return 'حدث خطأ غير متوقع. حاول مرة أخرى.'
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="border-b border-bn-border py-3">
-      <dt className="text-xs font-bold text-bn-muted">{label}</dt>
-      <dd className="mt-1 break-words font-semibold text-bn-ink">{children}</dd>
-    </div>
-  )
 }
 
 export function ChildDetailPage() {
@@ -73,14 +64,18 @@ export function ChildDetailPage() {
         {!loading && child && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <h1 className="text-xl">الطفل {formatValue(child.child_code)}</h1>
+              <h1 className="text-xl">
+                الطفل <span dir="ltr">{formatValue(child.child_code)}</span>
+              </h1>
               <Link to={`/cases?child_id=${encodeURIComponent(child.id)}`} className="bn-btn-primary !px-5 !py-2 text-sm">
                 عرض حالات هذا الطفل
               </Link>
             </div>
 
             <dl className="mt-4 grid gap-x-8 md:grid-cols-2">
-              <Field label="رمز الطفل">{formatValue(child.child_code)}</Field>
+              <Field label="رمز الطفل">
+                <span dir="ltr">{formatValue(child.child_code)}</span>
+              </Field>
               <Field label="العمر">{formatValue(child.age)}</Field>
               <Field label="تاريخ تسجيل العمر">{formatDate(child.age_recorded_at)}</Field>
               <Field label="الجنسية">{formatValue(child.nationality)}</Field>

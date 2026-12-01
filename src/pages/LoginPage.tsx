@@ -3,7 +3,11 @@ import type { FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../api'
 import { useAuth } from '../auth/AuthContext'
+import { FormError } from '../components/FormError'
+import { FormField } from '../components/FormField'
 import { Logo } from '../components/Logo'
+import { fieldErrorsFromApiError } from '../lib/apiErrors'
+import type { FieldErrors } from '../lib/apiErrors'
 
 export function LoginPage() {
   const { user, loading, login } = useAuth()
@@ -13,7 +17,8 @@ export function LoginPage() {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [submitting, setSubmitting] = useState(false)
 
   if (!loading && user) {
@@ -22,16 +27,23 @@ export function LoginPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    setError(null)
+    setFormError(null)
+    setFieldErrors({})
     setSubmitting(true)
     try {
       await login(email.trim(), password)
       navigate(from, { replace: true })
     } catch (err) {
       if (err instanceof ApiError) {
-        setError(err.message)
+        const errors = fieldErrorsFromApiError(err)
+        setFieldErrors(errors)
+        // 422 with field details → show them under the inputs; everything else
+        // keeps the existing single-banner behaviour.
+        if (Object.keys(errors).length === 0) {
+          setFormError(err.message)
+        }
       } else {
-        setError('حدث خطأ غير متوقع. حاول مرة أخرى.')
+        setFormError('حدث خطأ غير متوقع. حاول مرة أخرى.')
       }
     } finally {
       setSubmitting(false)
@@ -47,22 +59,11 @@ export function LoginPage() {
         <h1 className="mt-4 text-center text-2xl">تسجيل الدخول</h1>
         <p className="mt-1 text-center text-sm text-bn-muted">الدخول إلى لوحة إدارة بصمة نور</p>
 
-        {error && (
-          <div
-            role="alert"
-            className="mt-6 rounded-xl border border-bn-error/30 bg-bn-error/10 px-4 py-3 text-sm font-semibold text-bn-error"
-          >
-            {error}
-          </div>
-        )}
+        <FormError message={formError} />
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <div>
-            <label htmlFor="email" className="mb-1 block text-sm font-bold text-bn-dark">
-              البريد الإلكتروني
-            </label>
+          <FormField label="البريد الإلكتروني" error={fieldErrors.email}>
             <input
-              id="email"
               type="email"
               autoComplete="email"
               required
@@ -70,13 +71,9 @@ export function LoginPage() {
               onChange={(e) => setEmail(e.target.value)}
               className="bn-input"
             />
-          </div>
-          <div>
-            <label htmlFor="password" className="mb-1 block text-sm font-bold text-bn-dark">
-              كلمة المرور
-            </label>
+          </FormField>
+          <FormField label="كلمة المرور" error={fieldErrors.password}>
             <input
-              id="password"
               type="password"
               autoComplete="current-password"
               required
@@ -84,7 +81,7 @@ export function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               className="bn-input"
             />
-          </div>
+          </FormField>
           <button type="submit" disabled={submitting} className="bn-btn-primary w-full">
             {submitting ? 'جارٍ تسجيل الدخول…' : 'تسجيل الدخول'}
           </button>

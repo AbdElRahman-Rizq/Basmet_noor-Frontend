@@ -98,7 +98,8 @@ export function ChildrenPage() {
                     <Link
                       to={`/children/${child.id}`}
                       onClick={(e) => e.stopPropagation()}
-                      className="hover:underline"
+                      dir="ltr"
+                      className="inline-block hover:underline"
                     >
                       {formatValue(child.child_code)}
                     </Link>
