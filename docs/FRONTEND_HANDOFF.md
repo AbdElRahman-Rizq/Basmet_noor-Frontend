@@ -85,21 +85,35 @@ basma-noor-frontend/
 ├── docs/FRONTEND_HANDOFF.md    # هذا الملف
 └── src/
     ├── assets/logo.png
+    ├── App.tsx                 # routes
     ├── api/
     │   ├── client.ts           # fetch wrapper + ApiError + منطق 401
     │   ├── token.ts            # tokenStorage — localStorage key: `basma_noor_token`
-    │   ├── types.ts            # Envelope + User + LoginResponse types
+    │   ├── types.ts            # Envelope + Page + User + Child + CaseFile types
     │   ├── auth.ts             # authApi: login / me / logout
+    │   ├── branches.ts         # branchesApi: list
+    │   ├── children.ts         # childrenApi: list / show
+    │   ├── cases.ts            # casesApi: list / show + buildCasesQuery
     │   └── index.ts            # exports
     ├── auth/AuthContext.tsx    # user/loading/login/logout context
     ├── components/
     │   ├── ProtectedRoute.tsx
+    │   ├── Field.tsx           # تسمية/قيمة لصفحات التفاصيل
     │   └── Logo.tsx            # شعار PNG عبر import.meta.glob + fallback نصي
     ├── layouts/AdminLayout.tsx # sidebar + header + nav + logout
+    ├── lib/
+    │   ├── format.ts           # formatValue / formatDate / formatDateTime
+    │   └── useBranches.ts      # تحميل الفروع لفلتر الحالات
     ├── index.css                # tokens + مكوّنات bn-*
     ├── main.tsx
     ├── vite-env.d.ts           # vite/client types
-    └── pages/                  # LoginPage, DashboardPage, ChildrenPage, CasesPage
+    └── pages/
+        ├── LoginPage.tsx
+        ├── DashboardPage.tsx
+        ├── ChildrenPage.tsx     # قائمة الأطفال + pagination
+        ├── ChildDetailPage.tsx  # تفاصيل الطفل
+        ├── CasesPage.tsx        # قائمة الحالات + فلاتر
+        └── CaseDetailPage.tsx   # تفاصيل الحالة
 ```
 
 ## 4. عقد الـ API (مُتحقَّق منه)
@@ -139,7 +153,9 @@ basma-noor-frontend/
   التوكن وتحويل.
 - `AdminLayout`: شريط جانبي (لوحة التحكم، الأطفال، الحالات) + header باسم
   المستخدم من `/me` + زر خروج → `POST /api/v1/logout` ثم مسح التوكن.
-- صفحات الأطفال والحالات: placeholder «قريبًا».
+- صفحات الأطفال والحالات: قائمة وتفاصيل فعليتان (الأطفال مع pagination، والحالات
+  مع فلاتر معرّف الطفل/الفرع/الأخصائي/غير المسندة) مع روابط بين الطفل وحالاته.
+  لا توجد بعد شاشات إنشاء أو تعديل.
 - `npm run build` ✅ و `npm run dev` ✅ (vite على :5173).
 
 ## 6. ما هو معلّق / محظور (Blockers)
@@ -181,3 +197,133 @@ npm run lint     # oxlint (تحذيرات fast-refresh/set-state-in-effect غي�
 - `feat: restyle admin layout with bn design tokens` (1c7b2b3)
 - `style: apply basmatnoor.com design system to app shell` (3c49f90)
 - `docs: record design tokens and correct assessments status`
+
+## 9. عقد الأطفال (Children API) — 2026-12-01
+
+مصدر هذا القسم هو كود الـ backend عند `ad1195d` (قراءة مباشرة، لا نسخ من وثائق):
+`RegisterChildRequest`, `RegisterChildAction`, `ConsentInputValidator`,
+`ListChildrenController`, `ShowChildController`, `FormatsChild`,
+`FormatsChildListing`, `ChildPolicy`, `ChildCodeGenerator`, و`ConsentTypeSeeder`.
+الـ envelope وأكواد الأخطاء العامة (`UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`,
+`VALIDATION_ERROR`, `METHOD_NOT_ALLOWED`) كما في §4؛ هذا القسم يضيف ما يخص الأطفال فقط.
+
+### 9.1 القائمة — `GET /api/v1/children`
+
+- الصلاحية: `children.view_all`. لا يوجد بعد أي scoping بحسب المستخدم
+  (`children.view_own` غير مستخدمة).
+- الاستعلام: `page` (افتراضي 1) و`per_page` (افتراضي 15، ويُقيَّد بين 1 و50؛
+  قيمة غير رقمية تعود إلى 15).
+- `data`: مصفوفة مباشرة (وليست `data.data`) بمفاتيح العنصر:
+  `id`, `child_code`, `age`, `nationality`, `neighborhood`,
+  `knowledge_source_id`, `identity_verified`, `created_at`.
+- `meta`: `{ current_page, last_page, per_page, total }` بجوار `data`.
+- الترتيب: `created_at` ثم `id` تصاعديًا. الأطفال المحذوفون حذفًا ناعمًا مستبعدون.
+
+### 9.2 التفاصيل — `GET /api/v1/children/{child}`
+
+- الصلاحية: `children.view_all` (البوابة تستخدم `view_all` وليس `children.view`).
+- 404 `NOT_FOUND` لمعرّف غير موجود أو محذوف حذفًا ناعمًا؛ 403 `FORBIDDEN` بلا صلاحية.
+- `data` = مفاتيح القائمة + `age_recorded_at`, `initial_problem`, `parent_id`,
+  `updated_at`. أي أن التفاصيل تختلف عن القائمة ولا تطابقها.
+- لا تُرجع التفاصيل الموافقات ولا `sequence_number`.
+
+### 9.3 الإنشاء — `POST /api/v1/children`
+
+- الصلاحية: `children.create`. النجاح **201** ورسالته `Child registered successfully`.
+- الأسماء (`child_name` و`parent_name`) مدخلات طلب فقط: تُستخدم لتوليد الرمز
+  ثم تُهمَل؛ لا تُخزَّن ولا تُسجَّل ولا تُرجع في أي استجابة.
+- `child_code` و`sequence_number` يولّدهما الخادم فقط، ولا يُرسلهما العميل.
+
+| المفتاح | إلزامي | القواعد |
+| --- | --- | --- |
+| `child_name` | نعم | string، `max:120`، يُشذَّب؛ طلب فقط |
+| `parent_name` | نعم | string، `max:120`، يُشذَّب؛ طلب فقط |
+| `age` | نعم | integer بين 0 و120 |
+| `nationality` | نعم | string، `max:60`، يُشذَّب |
+| `neighborhood` | نعم | string، `max:120`، يُشذَّب |
+| `initial_problem` | نعم | string بلا حد أقصى في القواعد |
+| `knowledge_source_id` | لا | nullable uuid موجود في `knowledge_sources` |
+| `parent_id` | لا | nullable uuid موجود في `parents` وغير محذوف؛ omission/`null` = طفل بلا ولي أمر |
+| `age_recorded_at` | لا* | date؛ يقبله الخادم ويستخدمه، لكن الواجهة **لا ترسله** (الافتراضي تاريخ اليوم) |
+| `identity_verified` | لا* | boolean؛ يقبله الخادم، لكن الواجهة **لا ترسله** (الافتراضي `false`) |
+| `consents` | نعم | array بحد أدنى عنصر واحد |
+
+`*` الحقلان مقبولان في قواعد الطلب لأغراض أخرى (الاستيراد/التوافق)، لكن عقد
+الواجهة يمنع إرسالهما. إرسال `child_code` أو `sequence_number` لا يُرفض بـ422
+لأنهما غير موجودين في القواعد؛ يُهمَلان بصمت. لا ترسلهما.
+
+#### الموافقات (`consents[]`)
+
+| المفتاح | إلزامي | القواعد |
+| --- | --- | --- |
+| `consent_type_id` | نعم | uuid |
+| `consent_version` | نعم | string، `max:20`؛ **يرسله العميل ويُخزَّن كما هو** |
+| `consent_text_snapshot` | نعم | string؛ **يرسله العميل ويُخزَّن كما هو** |
+| `accepted_at` | لا | date؛ الافتراضي وقت الخادم، ولا يجوز أن يكون في المستقبل |
+| `accepted_by_user_id` | ممنوع | `prohibited` (الموافقة ورقية في V1) |
+| `recorded_by_user_id` | ممنوع | `prohibited` (يضبطه الخادم) |
+
+- يجب إرسال عنصر واحد لكل نوع موافقة نشط وإلزامي، وبالضبط مرة واحدة لكل نوع.
+  حاليًا الأنواع النشطة الثلاثة كلها إلزامية، فالعدد المطلوب = 3.
+- نوع نشط غير إلزامي يُرفض أيضًا: V1 لا يدعم الموافقات الاختيارية.
+- الخادم يسجّل `recorded_by_user_id` = المستخدم الحالي و`accepted_by_user_id` = `null`.
+- توليد الرمز: أول حرفين A-Z (بعد uppercase وإهمال غير الحروف الإنجليزية) من كل
+  اسم + رقم تسلسلي. لذلك يجب أن يحتوي كل اسم على حرفين A-Z على الأقل، وإلا فشل
+  الطلب بـ`CHILD_NAME_UNCONFIRMABLE`. الأسماء العربية الخالصة لا تولّد رمزًا.
+
+#### أكواد 422 الخاصة بالإنشاء
+
+| الكود | متى | `details` |
+| --- | --- | --- |
+| `VALIDATION_ERROR` | أي خطأ في جدول الحقول أعلاه | أخطاء لكل حقل |
+| `CONSENTS_INCOMPLETE` | نوع إلزامي ناقص | `missing_consent_type_ids` |
+| `CONSENT_TYPE_INVALID` | معرّف غير معروف/غير نشط، أو نوع زائد غير إلزامي | `consent_type_ids` |
+| `CONSENT_DUPLICATE` | تكرار النوع نفسه | — |
+| `CONSENT_DATE_INVALID` | `accepted_at` في المستقبل | `consent_indexes` |
+| `CONSENT_TYPES_NOT_CONFIGURED` | لا توجد أنواع إلزامية نشطة | — |
+| `CHILD_NAME_UNCONFIRMABLE` | اسم لا يعطي حرفين A-Z | `fields` |
+| `PARENT_NOT_FOUND` | سباق بعد فحص `exists` | `parent_id` |
+
+#### استجابة 201
+
+`data` بمفاتيح: `id`, `parent_id`, `child_code`, `sequence_number`, `age`,
+`age_recorded_at`, `nationality`, `neighborhood`, `initial_problem`,
+`knowledge_source_id`, `identity_verified`, `consents[]`, `created_at`, `updated_at`.
+
+كل عنصر موافقة: `id`, `consent_type_id`, `consent_version`, `accepted_at`,
+`accepted_by_user_id`, `recorded_by_user_id`, `created_at` (بدون نص الموافقة).
+
+**تنبيه:** هذه الاستجابة لا تطابق استجابة التفاصيل؛ فهي تضيف `sequence_number`
+و`consents`، بينما التفاصيل لا تحتويهما.
+
+### 9.4 أنواع الموافقات (من `ConsentTypeSeeder`)
+
+| الاسم | `is_required` | `display_order` | `is_active` |
+| --- | --- | --- | --- |
+| `Consent Type 01 (Placeholder)` | `true` | 1 | `true` |
+| `Consent Type 02 (Placeholder)` | `true` | 2 | `true` |
+| `Consent Type 03 (Placeholder)` | `true` | 3 | `true` |
+
+الأسماء والنصوص القانونية غير معتمدة بعد (Placeholders). لا يوجد endpoint لقراءة
+أنواع الموافقات، لذا لا يمكن جلب معرّفاتها من الواجهة حاليًا.
+
+### 9.5 فروق عن العقد المتوقع (الكود هو الحاكم)
+
+| المتوقع | الكود الفعلي |
+| --- | --- |
+| `show` يتطلب `children.view` | يتطلب `children.view_all` |
+| الموافقة `{consent_type_id, accepted_at?}` والخادم يكتب `consent_version` و`consent_text_snapshot` | `consent_version` و`consent_text_snapshot` **إلزاميان من العميل** ويُخزَّنان كما يُرسلان |
+| لا ترسل `identity_verified` أو `age_recorded_at` مطلقًا | الخادم يقبلهما اختياريًا ويستخدمهما؛ الواجهة تلتزم بعدم إرسالهما |
+| 201 يعيد نفس حمولة `show` | 201 يضيف `sequence_number` و`consents`، و`show` لا يحتويهما |
+| الأسماء إلزامية بلا حد أقصى | `max:120` لكل اسم + شرط حرفين A-Z لتوليد الرمز (وإلا `CHILD_NAME_UNCONFIRMABLE`) |
+| `child_code`/`sequence_number` لا تُرسل | غير موجودين في القواعد، لذا يُهمَلان بصمت بدل رفضهما |
+
+### 9.6 مفتوح
+
+- لا يوجد endpoint لقراءة أنواع الموافقات بعد.
+- لا يوجد مصدر خيارات لـ`knowledge_source_id` في الواجهة (`GET /knowledge-sources`
+  موجود لكنه يتطلب `lookups.view` وغير مربوط، ولا يوجد له ملف API في الواجهة).
+- لا يوجد lookup لولي الأمر (`parent_id`) في الواجهة.
+- مفاتيح الصلاحيات موجودة في `User.permissions` لكنها غير مستخدمة لإخفاء/تعطيل
+  عناصر الواجهة.
+- TypeScript ليس strict (`tsconfig.app.json` بلا `"strict": true`).
