@@ -6,6 +6,7 @@ import { LoginPage } from './pages/LoginPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { ChildrenPage } from './pages/ChildrenPage'
 import { ChildDetailPage } from './pages/ChildDetailPage'
+import { CreateChildPage } from './pages/CreateChildPage'
 import { CasesPage } from './pages/CasesPage'
 import { CaseDetailPage } from './pages/CaseDetailPage'
 
@@ -24,6 +25,7 @@ function App() {
           >
             <Route index element={<DashboardPage />} />
             <Route path="children" element={<ChildrenPage />} />
+            <Route path="children/new" element={<CreateChildPage />} />
             <Route path="children/:id" element={<ChildDetailPage />} />
             <Route path="cases" element={<CasesPage />} />
             <Route path="cases/:id" element={<CaseDetailPage />} />

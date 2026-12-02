@@ -97,6 +97,57 @@ export interface ChildDetail extends Child {
 }
 
 /**
+ * Knowledge source (FormatsKnowledgeSource::knowledgeSourcePayload).
+ * VERIFIED LIVE on GET /knowledge-sources: full array, no pagination.
+ */
+export interface KnowledgeSource {
+  id: string
+  name: string
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+/** One consent entry of POST /children (RegisterChildRequest). */
+export interface ConsentInput {
+  consent_type_id: string
+  consent_version: string
+  consent_text_snapshot: string
+  accepted_at?: string
+}
+
+/**
+ * POST /children body (RegisterChildRequest, verified from backend code).
+ * `child_name` / `parent_name` are request-only: used to derive `child_code`,
+ * never stored or returned. `parent_id` may be omitted (D-057).
+ * `consents` must contain exactly the backend's required consent types —
+ * the backend rejects missing, duplicate or extra types.
+ */
+export interface CreateChildRequest {
+  child_name: string
+  parent_name: string
+  age: number
+  nationality: string
+  neighborhood: string
+  initial_problem: string
+  parent_id?: string | null
+  age_recorded_at?: string
+  knowledge_source_id?: string | null
+  identity_verified?: boolean
+  consents: ConsentInput[]
+}
+
+/**
+ * PATCH /children/{child} body (UpdateChildRequest, D-064).
+ * Only these three fields may be sent; everything else is rejected.
+ */
+export interface UpdateChildRequest {
+  age?: number
+  nationality?: string
+  neighborhood?: string
+}
+
+/**
  * Case payload (FormatsCaseFile::caseFilePayload) — same for list and detail.
  * FROM BACKEND CODE — not yet verified against real rows (database had 0 cases).
  * `status` is shown as returned; its possible values are not yet known.
