@@ -4,6 +4,7 @@ export { branchesApi } from './branches'
 export { buildCasesQuery, casesApi, EMPTY_CASE_FILTERS } from './cases'
 export type { CaseFilters } from './cases'
 export { childrenApi } from './children'
+export { knowledgeSourcesApi } from './knowledgeSources'
 export { tokenStorage } from './token'
 export type {
   ApiEnvelope,
@@ -13,8 +14,12 @@ export type {
   CaseFile,
   Child,
   ChildDetail,
+  ConsentInput,
+  CreateChildRequest,
+  KnowledgeSource,
   LoginResponse,
   Page,
   PageMeta,
+  UpdateChildRequest,
   User,
 } from './types'

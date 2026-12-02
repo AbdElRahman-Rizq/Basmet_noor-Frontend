@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, childrenApi } from '../api'
 import type { Child, PageMeta } from '../api'
+import { useAuth } from '../auth/AuthContext'
 import { EMPTY_VALUE, formatDate, formatValue } from '../lib/format'
 
 interface Result {
@@ -21,6 +22,8 @@ function errorMessage(err: unknown): string {
 
 export function ChildrenPage() {
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const canCreate = user?.permissions.includes('children.create') ?? false
   const [searchParams, setSearchParams] = useSearchParams()
   const parsed = Number.parseInt(searchParams.get('page') ?? '1', 10)
   const page = Number.isFinite(parsed) && parsed >= 1 ? parsed : 1
@@ -54,9 +57,16 @@ export function ChildrenPage() {
     <div className="bn-card p-6">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-xl">الأطفال</h1>
-        {meta && !loading && (
-          <span className="text-sm font-semibold text-bn-muted">الإجمالي: {meta.total}</span>
-        )}
+        <div className="flex items-center gap-4">
+          {meta && !loading && (
+            <span className="text-sm font-semibold text-bn-muted">الإجمالي: {meta.total}</span>
+          )}
+          {canCreate && (
+            <button type="button" className="bn-btn-primary !px-5 !py-2 text-sm" onClick={() => navigate('/children/new')}>
+              تسجيل طفل جديد
+            </button>
+          )}
+        </div>
       </div>
 
       {loading && <p className="mt-6 text-bn-muted">جارٍ التحميل…</p>}
