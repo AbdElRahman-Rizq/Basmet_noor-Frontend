@@ -20,4 +20,9 @@ export default defineConfig({
       },
     },
   },
+  preview: {
+    // Allow tunnel hosts (e.g. pinggy/localhost.run) for temporary previews.
+    // Dev-only: the preview server is never used for production.
+    allowedHosts: true,
+  },
 })
