@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ApiError, casesApi } from '../api'
+import { ApiError, casesApi, childrenApi } from '../api'
 import type { CaseFile } from '../api'
 import { Field } from '../components/Field'
-import { formatDateTime, formatValue } from '../lib/format'
+import { EMPTY_VALUE, formatDateTime, formatValue } from '../lib/format'
 import { useBranches } from '../lib/useBranches'
+import { useSpecialists } from '../lib/useSpecialists'
 
 interface Result {
   id: string
@@ -23,20 +24,14 @@ function errorMessage(err: unknown): string {
   return 'حدث خطأ غير متوقع. حاول مرة أخرى.'
 }
 
-function Id({ value }: { value: string | null }) {
-  if (!value) return <>{formatValue(value)}</>
-  return (
-    <span dir="ltr" className="break-all text-sm">
-      {value}
-    </span>
-  )
-}
-
 export function CaseDetailPage() {
   const { id = '' } = useParams()
   const { branches } = useBranches()
+  const { specialists } = useSpecialists()
   const [result, setResult] = useState<Result | null>(null)
   const loading = result === null || result.id !== id
+  // The child's public code is shown as the link text — never its system id.
+  const [childCode, setChildCode] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -55,8 +50,27 @@ export function CaseDetailPage() {
 
   const caseFile = result?.caseFile ?? null
   const branchName = caseFile?.branch_id
-    ? branches.find((b) => b.id === caseFile.branch_id)?.name
-    : undefined
+    ? (branches.find((b) => b.id === caseFile.branch_id)?.name ?? EMPTY_VALUE)
+    : EMPTY_VALUE
+  const specialistName = caseFile?.specialist_id
+    ? (specialists.find((s) => s.id === caseFile.specialist_id)?.name ?? EMPTY_VALUE)
+    : 'غير مُسندة'
+
+  useEffect(() => {
+    if (!caseFile?.child_id) return
+    let cancelled = false
+    childrenApi
+      .show(caseFile.child_id)
+      .then((child) => {
+        if (!cancelled) setChildCode(child.child_code)
+      })
+      .catch(() => {
+        if (!cancelled) setChildCode(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [caseFile?.child_id])
 
   return (
     <div className="space-y-4">
@@ -86,37 +100,18 @@ export function CaseDetailPage() {
             </div>
 
             <dl className="mt-4 grid gap-x-8 md:grid-cols-2">
-              <Field label="معرّف الحالة">
-                <Id value={caseFile.id} />
-              </Field>
               <Field label="الطفل">
                 <Link
                   to={`/children/${caseFile.child_id}`}
                   className="text-bn-green-dark hover:underline"
                 >
-                  <Id value={caseFile.child_id} />
+                  {childCode ?? 'عرض الطفل'}
                 </Link>
               </Field>
-              <Field label="الفرع">
-                {branchName ? (
-                  <>
-                    {branchName}
-                    <span className="ms-2 text-xs text-bn-muted">
-                      (<Id value={caseFile.branch_id} />)
-                    </span>
-                  </>
-                ) : (
-                  <Id value={caseFile.branch_id} />
-                )}
-              </Field>
-              <Field label="الأخصائي">
-                <Id value={caseFile.specialist_id} />
-              </Field>
+              <Field label="الفرع">{branchName}</Field>
+              <Field label="الأخصائي">{specialistName}</Field>
               <Field label="الحالة">{formatValue(caseFile.status)}</Field>
               <Field label="تاريخ الإسناد">{formatDateTime(caseFile.assigned_at)}</Field>
-              <Field label="أُسندت بواسطة (معرّف المستخدم)">
-                <Id value={caseFile.assigned_by_user_id} />
-              </Field>
               <Field label="تاريخ الإنشاء">{formatDateTime(caseFile.created_at)}</Field>
               <Field label="آخر تحديث">{formatDateTime(caseFile.updated_at)}</Field>
             </dl>
