@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ApiError, childrenApi, knowledgeSourcesApi } from '../api'
-import type { ConsentInput, KnowledgeSource } from '../api'
+import { ApiError, childrenApi, consentTypesApi, knowledgeSourcesApi } from '../api'
+import type { ConsentInput, ConsentType, KnowledgeSource } from '../api'
 import { useAuth } from '../auth/AuthContext'
 
 type Errors = Record<string, string>
@@ -63,6 +63,10 @@ export function CreateChildPage() {
 
   const [sources, setSources] = useState<KnowledgeSource[]>([])
   const [sourcesLoaded, setSourcesLoaded] = useState(false)
+  const [consentTypes, setConsentTypes] = useState<ConsentType[]>([])
+  const [consentTypesLoaded, setConsentTypesLoaded] = useState(false)
+  const [consentTypesFailed, setConsentTypesFailed] = useState(false)
+  const [consentsPrefilled, setConsentsPrefilled] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -85,6 +89,42 @@ export function CreateChildPage() {
       cancelled = true
     }
   }, [])
+
+  // The backend requires exactly the required consent types, no extras
+  // (ConsentInputValidator): only required types are offered, one block each.
+  const requiredTypes = consentTypes.filter((type) => type.is_required)
+
+  useEffect(() => {
+    let cancelled = false
+    consentTypesApi
+      .list()
+      .then((list) => {
+        if (!cancelled) {
+          setConsentTypes(list.filter((type) => type.is_active))
+          setConsentTypesLoaded(true)
+        }
+      })
+      .catch(() => {
+        // Non-fatal: fall back to a manual id input below.
+        if (!cancelled) {
+          setConsentTypesFailed(true)
+          setConsentTypesLoaded(true)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Pre-fill one consent block per required type (endpoint order) the first
+  // time the list loads, so staff never pick types by hand. When no required
+  // types are configured, the single empty block stays as-is.
+  useEffect(() => {
+    if (!consentTypesLoaded || consentsPrefilled || consentTypesFailed) return
+    if (requiredTypes.length === 0) return
+    setConsents(requiredTypes.map((type) => ({ ...EMPTY_CONSENT, consent_type_id: type.id })))
+    setConsentsPrefilled(true)
+  }, [consentTypesLoaded, consentTypesFailed, consentsPrefilled, requiredTypes])
 
   function updateConsent(index: number, patch: Partial<ConsentDraft>) {
     setConsents((current) =>
@@ -122,7 +162,7 @@ export function CreateChildPage() {
     consents.forEach((consent, index) => {
       const prefix = `consents.${index}`
       if (consent.consent_type_id.trim() === '')
-        next[`${prefix}.consent_type_id`] = 'معرّف نوع الموافقة مطلوب.'
+        next[`${prefix}.consent_type_id`] = 'نوع الموافقة مطلوب.'
       else if (seenTypes.has(consent.consent_type_id.trim()))
         next[`${prefix}.consent_type_id`] = 'كل نوع موافقة يُسجَّل مرة واحدة فقط.'
       else seenTypes.add(consent.consent_type_id.trim())
@@ -135,7 +175,26 @@ export function CreateChildPage() {
       if (consent.accepted_at !== '' && consent.accepted_at > today)
         next[`${prefix}.accepted_at`] = 'تاريخ القبول لا يمكن أن يكون في المستقبل.'
     })
+    // The backend rejects a registration missing any required type, so flag
+    // it here instead of surfacing a server error after submit.
+    if (consentTypesLoaded && !consentTypesFailed) {
+      const missing = requiredTypes.filter((type) => !seenTypes.has(type.id))
+      if (missing.length > 0) next.consents = 'لازم تسجّل كل أنواع الموافقات المطلوبة.'
+    }
     return next
+  }
+
+  /** Required types not yet recorded — the only ones a new block may add. */
+  const missingRequiredTypes = requiredTypes.filter(
+    (type) => !consents.some((consent) => consent.consent_type_id === type.id),
+  )
+
+  function addConsent() {
+    const firstMissing = missingRequiredTypes[0]
+    setConsents((current) => [
+      ...current,
+      { ...EMPTY_CONSENT, consent_type_id: firstMissing?.id ?? '' },
+    ])
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -374,58 +433,97 @@ export function CreateChildPage() {
         <div className="rounded-xl border border-bn-border p-4">
           <div className="flex items-center justify-between gap-4">
             <h2 className="text-base">الموافقات *</h2>
-            <button
-              type="button"
-              className="bn-btn-secondary !px-4 !py-1.5 text-sm"
-              onClick={() => setConsents((current) => [...current, { ...EMPTY_CONSENT }])}
-            >
-              إضافة موافقة
-            </button>
+            {missingRequiredTypes.length > 0 && (
+              <button
+                type="button"
+                className="bn-btn-secondary !px-4 !py-1.5 text-sm"
+                onClick={addConsent}
+              >
+                إضافة موافقة
+              </button>
+            )}
           </div>
           <p className="mt-2 text-sm text-bn-muted">
-            الـ backend بيشترط تسجيل كل أنواع الموافقات المطلوبة، وكل نوع مرة واحدة فقط. لسه مفيش
-            endpoint بيرجع قائمة أنواع الموافقات، فالمعرّف بيتكتب يدويًا لحد ما الـ backend يوفّر القائمة.
+            لازم تسجّل كل أنواع الموافقات المطلوبة، وكل نوع مرة واحدة فقط — الأنواع
+            بتتحمّل من القائمة المعتمدة.
           </p>
+          {errors.consents && (
+            <p className="mt-1 text-xs font-semibold text-bn-error">{errors.consents}</p>
+          )}
 
-          {consents.map((consent, index) => (
-            <div key={index} className="mt-4 space-y-4 rounded-xl bg-bn-cream p-4">
-              <div className="flex items-center justify-between gap-4">
-                <h3 className="text-sm font-bold">موافقة {index + 1}</h3>
-                {consents.length > 1 && (
-                  <button
-                    type="button"
-                    className="text-sm font-bold text-bn-error hover:underline"
-                    onClick={() =>
-                      setConsents((current) => current.filter((_, i) => i !== index))
-                    }
-                  >
-                    حذف
-                  </button>
-                )}
-              </div>
+          {!consentTypesLoaded ? (
+            <p className="mt-4 text-sm text-bn-muted">جارٍ تحميل أنواع الموافقات…</p>
+          ) : (
+            consents.map((consent, index) => {
+              // The block title is the type name when known; the id stays an
+              // internal select value and is never shown to the user.
+              const typeName = requiredTypes.find((type) => type.id === consent.consent_type_id)?.name
+              const usedElsewhere = new Set(
+                consents.filter((_, i) => i !== index).map((other) => other.consent_type_id),
+              )
+              const availableTypes = requiredTypes.filter(
+                (type) => type.id === consent.consent_type_id || !usedElsewhere.has(type.id),
+              )
+              return (
+                <div key={index} className="mt-4 space-y-4 rounded-xl bg-bn-cream p-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <h3 className="text-sm font-bold">{typeName ?? `موافقة ${index + 1}`}</h3>
+                    {consents.length > 1 && (
+                      <button
+                        type="button"
+                        className="text-sm font-bold text-bn-error hover:underline"
+                        onClick={() =>
+                          setConsents((current) => current.filter((_, i) => i !== index))
+                        }
+                      >
+                        حذف
+                      </button>
+                    )}
+                  </div>
 
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor={`consent-type-${index}`}
-                    className="mb-1 block text-sm font-bold text-bn-ink"
-                  >
-                    معرّف نوع الموافقة *
-                  </label>
-                  <input
-                    id={`consent-type-${index}`}
-                    type="text"
-                    className={inputClass(Boolean(errors[`consents.${index}.consent_type_id`]))}
-                    value={consent.consent_type_id}
-                    placeholder="مثال: 01a23557-…"
-                    onChange={(e) => updateConsent(index, { consent_type_id: e.target.value })}
-                  />
-                  {errors[`consents.${index}.consent_type_id`] && (
-                    <p className="mt-1 text-xs font-semibold text-bn-error">
-                      {errors[`consents.${index}.consent_type_id`]}
-                    </p>
-                  )}
-                </div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor={`consent-type-${index}`}
+                        className="mb-1 block text-sm font-bold text-bn-ink"
+                      >
+                        نوع الموافقة *
+                      </label>
+                      {consentTypesFailed ? (
+                        <input
+                          id={`consent-type-${index}`}
+                          type="text"
+                          className={inputClass(Boolean(errors[`consents.${index}.consent_type_id`]))}
+                          value={consent.consent_type_id}
+                          placeholder="معرّف نوع الموافقة"
+                          onChange={(e) => updateConsent(index, { consent_type_id: e.target.value })}
+                        />
+                      ) : (
+                        <select
+                          id={`consent-type-${index}`}
+                          className={inputClass(Boolean(errors[`consents.${index}.consent_type_id`]))}
+                          value={consent.consent_type_id}
+                          onChange={(e) => updateConsent(index, { consent_type_id: e.target.value })}
+                        >
+                          <option value="">— اختر نوع الموافقة —</option>
+                          {availableTypes.map((type) => (
+                            <option key={type.id} value={type.id}>
+                              {type.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      {errors[`consents.${index}.consent_type_id`] && (
+                        <p className="mt-1 text-xs font-semibold text-bn-error">
+                          {errors[`consents.${index}.consent_type_id`]}
+                        </p>
+                      )}
+                      {consentTypesFailed && (
+                        <p className="mt-1 text-xs text-bn-muted">
+                          تعذّر تحميل قائمة أنواع الموافقات — أدخل المعرّف يدويًا.
+                        </p>
+                      )}
+                    </div>
 
                 <div>
                   <label
@@ -493,7 +591,8 @@ export function CreateChildPage() {
                 )}
               </div>
             </div>
-          ))}
+            )
+          }))}
         </div>
 
         {submitError && (

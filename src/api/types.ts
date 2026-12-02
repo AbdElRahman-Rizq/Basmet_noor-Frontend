@@ -118,6 +118,21 @@ export interface KnowledgeSource {
   updated_at: string
 }
 
+/**
+ * Consent type (GET /consent-types). The id is used as the select value
+ * only and must never be shown in the UI.
+ */
+export interface ConsentType {
+  id: string
+  name: string
+  description: string | null
+  is_required: boolean
+  display_order: number
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
 /** One consent entry of POST /children (RegisterChildRequest). */
 export interface ConsentInput {
   consent_type_id: string
