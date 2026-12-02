@@ -5,6 +5,7 @@ import type { ChildDetail } from '../api'
 import { Field } from '../components/Field'
 import { useAuth } from '../auth/AuthContext'
 import { EMPTY_VALUE, formatDate, formatDateTime, formatValue } from '../lib/format'
+import { useKnowledgeSources } from '../lib/useKnowledgeSources'
 
 interface Result {
   id: string
@@ -26,6 +27,7 @@ export function ChildDetailPage() {
   const { id = '' } = useParams()
   const { user } = useAuth()
   const canUpdate = user?.permissions.includes('children.update') ?? false
+  const { sources } = useKnowledgeSources()
   const [result, setResult] = useState<Result | null>(null)
   const loading = result === null || result.id !== id
 
@@ -54,6 +56,11 @@ export function ChildDetailPage() {
   }, [id])
 
   const child = result?.child ?? null
+  // Names are shown, never system ids: the knowledge source is resolved to
+  // its name, and the parent is shown only as registered or not.
+  const knowledgeSourceName = child?.knowledge_source_id
+    ? (sources.find((s) => s.id === child.knowledge_source_id)?.name ?? EMPTY_VALUE)
+    : EMPTY_VALUE
 
   function startEditing() {
     if (!child) return
@@ -258,7 +265,7 @@ export function ChildDetailPage() {
                 </>
               )}
               <Field label="تاريخ تسجيل العمر">{formatDate(child.age_recorded_at)}</Field>
-              <Field label="مصدر المعرفة (المعرّف)">{formatValue(child.knowledge_source_id)}</Field>
+              <Field label="مصدر المعرفة">{knowledgeSourceName}</Field>
               <Field label="التحقق من الهوية">
                 {child.identity_verified === true
                   ? 'موثّقة'
@@ -266,7 +273,7 @@ export function ChildDetailPage() {
                     ? 'غير موثّقة'
                     : EMPTY_VALUE}
               </Field>
-              <Field label="معرّف ولي الأمر">{formatValue(child.parent_id)}</Field>
+              <Field label="ولي الأمر">{child.parent_id ? 'مسجّل' : 'غير مسجّل'}</Field>
               <Field label="تاريخ الإنشاء">{formatDateTime(child.created_at)}</Field>
               <Field label="آخر تحديث">{formatDateTime(child.updated_at)}</Field>
             </dl>

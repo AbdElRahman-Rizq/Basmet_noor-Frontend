@@ -88,6 +88,16 @@ export interface Child {
   created_at: string
 }
 
+/**
+ * Specialist picker item (ListSpecialistsController).
+ * GET /specialists returns the eligible set only, as {id, name} — the id is
+ * used for filters/assignment only and must never be shown in the UI.
+ */
+export interface Specialist {
+  id: string
+  name: string
+}
+
 /** GET /children/{id}: list payload + the fields below. FROM CODE — unverified. */
 export interface ChildDetail extends Child {
   age_recorded_at: string | null

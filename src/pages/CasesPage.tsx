@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, buildCasesQuery, casesApi } from '../api'
-import type { Branch, CaseFile, CaseFilters, PageMeta } from '../api'
-import { formatDateTime, formatValue } from '../lib/format'
+import type { Branch, CaseFile, CaseFilters, PageMeta, Specialist } from '../api'
+import { EMPTY_VALUE, formatDateTime, formatValue } from '../lib/format'
 import { useBranches } from '../lib/useBranches'
+import { useSpecialists } from '../lib/useSpecialists'
 
 interface Result {
   query: string
@@ -17,20 +18,11 @@ function errorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 403) return 'لا تملك صلاحية عرض الحالات.'
     if (err.code === 'VALIDATION_ERROR') {
-      return 'قيمة أحد الفلاتر غير صالحة. تأكد أن المعرّفات بصيغة UUID صحيحة.'
+      return 'قيمة أحد الفلاتر غير صالحة.'
     }
     return err.message
   }
   return 'حدث خطأ غير متوقع. حاول مرة أخرى.'
-}
-
-function IdText({ value }: { value: string | null }) {
-  if (!value) return <>{formatValue(value)}</>
-  return (
-    <span dir="ltr" className="break-all text-xs">
-      {value}
-    </span>
-  )
 }
 
 interface FilterFormProps {
@@ -38,11 +30,24 @@ interface FilterFormProps {
   branches: Branch[]
   branchesLoaded: boolean
   branchesFailed: boolean
+  specialists: Specialist[]
+  specialistsLoaded: boolean
+  specialistsFailed: boolean
   onApply: (filters: CaseFilters) => void
   onReset: () => void
 }
 
-function FilterForm({ initial, branches, branchesLoaded, branchesFailed, onApply, onReset }: FilterFormProps) {
+function FilterForm({
+  initial,
+  branches,
+  branchesLoaded,
+  branchesFailed,
+  specialists,
+  specialistsLoaded,
+  specialistsFailed,
+  onApply,
+  onReset,
+}: FilterFormProps) {
   const [draft, setDraft] = useState<CaseFilters>(initial)
 
   function submit(e: FormEvent) {
@@ -55,30 +60,19 @@ function FilterForm({ initial, branches, branchesLoaded, branchesFailed, onApply
     })
   }
 
-  const useSelect = branchesLoaded && !branchesFailed && branches.length > 0
-  const unknownBranch =
-    useSelect && draft.branch_id !== '' && !branches.some((b) => b.id === draft.branch_id)
+  // Names are shown, never system ids: branch and specialist are picked from
+  // name lists. The child filter has no input — it is set only by navigating
+  // from a child's page, and the id stays in the URL, never on screen.
+  const useBranchSelect = branchesLoaded && !branchesFailed && branches.length > 0
+  const useSpecialistSelect = specialistsLoaded && !specialistsFailed && specialists.length > 0
 
   return (
     <form onSubmit={submit} className="mt-6 grid gap-4 md:grid-cols-2">
       <div>
-        <label htmlFor="f-child" className="mb-1 block text-sm font-bold text-bn-dark">
-          معرّف الطفل
-        </label>
-        <input
-          id="f-child"
-          dir="ltr"
-          className="bn-input"
-          value={draft.child_id}
-          onChange={(e) => setDraft({ ...draft, child_id: e.target.value })}
-        />
-      </div>
-
-      <div>
         <label htmlFor="f-branch" className="mb-1 block text-sm font-bold text-bn-dark">
           الفرع
         </label>
-        {useSelect ? (
+        {useBranchSelect ? (
           <select
             id="f-branch"
             className="bn-input"
@@ -86,7 +80,6 @@ function FilterForm({ initial, branches, branchesLoaded, branchesFailed, onApply
             onChange={(e) => setDraft({ ...draft, branch_id: e.target.value })}
           >
             <option value="">الكل</option>
-            {unknownBranch && <option value={draft.branch_id}>{draft.branch_id}</option>}
             {branches.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
@@ -94,34 +87,37 @@ function FilterForm({ initial, branches, branchesLoaded, branchesFailed, onApply
             ))}
           </select>
         ) : (
-          <>
-            <input
-              id="f-branch"
-              dir="ltr"
-              className="bn-input"
-              value={draft.branch_id}
-              onChange={(e) => setDraft({ ...draft, branch_id: e.target.value })}
-            />
-            {branchesFailed && (
-              <p className="mt-1 text-xs text-bn-muted">
-                تعذر تحميل قائمة الفروع (قد تحتاج صلاحية عرض الفروع)، أدخل معرّف الفرع يدويًا.
-              </p>
-            )}
-          </>
+          <p className="py-2 text-sm text-bn-muted">
+            {branchesFailed
+              ? 'تعذّر تحميل قائمة الفروع (قد تحتاج صلاحية عرض الفروع).'
+              : 'جارٍ تحميل قائمة الفروع…'}
+          </p>
         )}
       </div>
 
       <div>
         <label htmlFor="f-specialist" className="mb-1 block text-sm font-bold text-bn-dark">
-          معرّف الأخصائي
+          الأخصائي
         </label>
-        <input
-          id="f-specialist"
-          dir="ltr"
-          className="bn-input"
-          value={draft.specialist_id}
-          onChange={(e) => setDraft({ ...draft, specialist_id: e.target.value })}
-        />
+        {useSpecialistSelect ? (
+          <select
+            id="f-specialist"
+            className="bn-input"
+            value={draft.specialist_id}
+            onChange={(e) => setDraft({ ...draft, specialist_id: e.target.value })}
+          >
+            <option value="">الكل</option>
+            {specialists.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <p className="py-2 text-sm text-bn-muted">
+            {specialistsFailed ? 'تعذّر تحميل قائمة الأخصائيين.' : 'جارٍ تحميل قائمة الأخصائيين…'}
+          </p>
+        )}
       </div>
 
       <div className="flex items-end">
@@ -151,6 +147,7 @@ export function CasesPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const { branches, loaded, failed } = useBranches()
+  const { specialists, loaded: specialistsLoaded, failed: specialistsFailed } = useSpecialists()
 
   const parsed = Number.parseInt(searchParams.get('page') ?? '1', 10)
   const page = Number.isFinite(parsed) && parsed >= 1 ? parsed : 1
@@ -193,6 +190,7 @@ export function CasesPage() {
   }
 
   const branchNames = new Map(branches.map((b) => [b.id, b.name]))
+  const specialistNames = new Map(specialists.map((s) => [s.id, s.name]))
   const meta = result?.meta ?? null
   const rows = result?.rows ?? []
 
@@ -211,9 +209,18 @@ export function CasesPage() {
         branches={branches}
         branchesLoaded={loaded}
         branchesFailed={failed}
+        specialists={specialists}
+        specialistsLoaded={specialistsLoaded}
+        specialistsFailed={specialistsFailed}
         onApply={(next) => setSearchParams(toParams(next, 1))}
         onReset={() => setSearchParams({})}
       />
+
+      {filters.child_id !== '' && (
+        <p className="mt-4 rounded-xl bg-bn-green-tint px-4 py-2 text-sm font-semibold text-bn-green-dark">
+          يتم عرض حالات طفل واحد — لإلغاء هذا الفلتر اضغط "إعادة الضبط".
+        </p>
+      )}
 
       {loading && <p className="mt-6 text-bn-muted">جارٍ التحميل…</p>}
 
@@ -235,7 +242,6 @@ export function CasesPage() {
           <table className="w-full min-w-[900px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-bn-border text-bn-muted">
-                <th className="px-3 py-2 text-start font-bold">المعرّف</th>
                 <th className="px-3 py-2 text-start font-bold">الطفل</th>
                 <th className="px-3 py-2 text-start font-bold">الفرع</th>
                 <th className="px-3 py-2 text-start font-bold">الأخصائي</th>
@@ -252,25 +258,20 @@ export function CasesPage() {
                 >
                   <td className="px-3 py-3 font-bold text-bn-green-dark">
                     <Link
-                      to={`/cases/${c.id}`}
+                      to={`/children/${c.child_id}`}
                       onClick={(e) => e.stopPropagation()}
                       className="hover:underline"
                     >
-                      <IdText value={c.id} />
+                      عرض الطفل
                     </Link>
                   </td>
                   <td className="px-3 py-3">
-                    <IdText value={c.child_id} />
-                  </td>
-                  <td className="px-3 py-3" title={c.branch_id ?? undefined}>
-                    {c.branch_id && branchNames.has(c.branch_id) ? (
-                      branchNames.get(c.branch_id)
-                    ) : (
-                      <IdText value={c.branch_id} />
-                    )}
+                    {c.branch_id ? (branchNames.get(c.branch_id) ?? EMPTY_VALUE) : EMPTY_VALUE}
                   </td>
                   <td className="px-3 py-3">
-                    <IdText value={c.specialist_id} />
+                    {c.specialist_id
+                      ? (specialistNames.get(c.specialist_id) ?? EMPTY_VALUE)
+                      : 'غير مُسندة'}
                   </td>
                   <td className="px-3 py-3">
                     <span className="rounded-lg bg-bn-green-tint px-2 py-0.5 text-xs font-bold text-bn-green-dark">
