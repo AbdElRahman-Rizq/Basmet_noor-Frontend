@@ -9,15 +9,11 @@ type Errors = Record<string, string>
 
 interface ConsentDraft {
   consent_type_id: string
-  consent_version: string
-  consent_text_snapshot: string
   accepted_at: string
 }
 
 const EMPTY_CONSENT: ConsentDraft = {
   consent_type_id: '',
-  consent_version: '',
-  consent_text_snapshot: '',
   accepted_at: '',
 }
 
@@ -165,12 +161,6 @@ export function CreateChildPage() {
       else if (seenTypes.has(consent.consent_type_id.trim()))
         next[`${prefix}.consent_type_id`] = 'كل نوع موافقة يُسجَّل مرة واحدة فقط.'
       else seenTypes.add(consent.consent_type_id.trim())
-      if (consent.consent_version.trim() === '')
-        next[`${prefix}.consent_version`] = 'إصدار الموافقة مطلوب.'
-      else if (consent.consent_version.trim().length > 20)
-        next[`${prefix}.consent_version`] = 'الإصدار لا يزيد عن 20 حرفًا.'
-      if (consent.consent_text_snapshot.trim() === '')
-        next[`${prefix}.consent_text_snapshot`] = 'نص الموافقة مطلوب.'
       if (consent.accepted_at !== '' && consent.accepted_at > today)
         next[`${prefix}.accepted_at`] = 'تاريخ القبول لا يمكن أن يكون في المستقبل.'
     })
@@ -205,8 +195,6 @@ export function CreateChildPage() {
 
     const payloadConsents: ConsentInput[] = consents.map((consent) => ({
       consent_type_id: consent.consent_type_id.trim(),
-      consent_version: consent.consent_version.trim(),
-      consent_text_snapshot: consent.consent_text_snapshot.trim(),
       ...(consent.accepted_at !== '' ? { accepted_at: consent.accepted_at } : {}),
     }))
 
@@ -445,7 +433,8 @@ export function CreateChildPage() {
             consents.map((consent, index) => {
               // The block title is the type name when known; the id stays an
               // internal select value and is never shown to the user.
-              const typeName = requiredTypes.find((type) => type.id === consent.consent_type_id)?.name
+              const selectedType = requiredTypes.find((type) => type.id === consent.consent_type_id)
+              const typeName = selectedType?.name
               const usedElsewhere = new Set(
                 consents.filter((_, i) => i !== index).map((other) => other.consent_type_id),
               )
@@ -513,28 +502,14 @@ export function CreateChildPage() {
                       )}
                     </div>
 
-                <div>
-                  <label
-                    htmlFor={`consent-version-${index}`}
-                    className="mb-1 block text-sm font-bold text-bn-ink"
-                  >
-                    إصدار الموافقة *
-                  </label>
-                  <input
-                    id={`consent-version-${index}`}
-                    type="text"
-                    className={inputClass(Boolean(errors[`consents.${index}.consent_version`]))}
-                    value={consent.consent_version}
-                    maxLength={20}
-                    placeholder="مثال: 1.0"
-                    onChange={(e) => updateConsent(index, { consent_version: e.target.value })}
-                  />
-                  {errors[`consents.${index}.consent_version`] && (
-                    <p className="mt-1 text-xs font-semibold text-bn-error">
-                      {errors[`consents.${index}.consent_version`]}
-                    </p>
-                  )}
-                </div>
+                    {selectedType && (
+                      <div>
+                        <p className="mb-1 text-sm font-bold text-bn-ink">إصدار الموافقة</p>
+                        <p className="text-sm" dir="ltr">
+                          {selectedType.version}
+                        </p>
+                      </div>
+                    )}
 
                 <div>
                   <label
@@ -558,26 +533,14 @@ export function CreateChildPage() {
                 </div>
               </div>
 
-              <div>
-                <label
-                  htmlFor={`consent-text-${index}`}
-                  className="mb-1 block text-sm font-bold text-bn-ink"
-                >
-                  نص الموافقة *
-                </label>
-                <textarea
-                  id={`consent-text-${index}`}
-                  rows={2}
-                  className={inputClass(Boolean(errors[`consents.${index}.consent_text_snapshot`]))}
-                  value={consent.consent_text_snapshot}
-                  onChange={(e) => updateConsent(index, { consent_text_snapshot: e.target.value })}
-                />
-                {errors[`consents.${index}.consent_text_snapshot`] && (
-                  <p className="mt-1 text-xs font-semibold text-bn-error">
-                    {errors[`consents.${index}.consent_text_snapshot`]}
-                  </p>
-                )}
-              </div>
+              {selectedType && (
+                <div>
+                  <p className="mb-1 text-sm font-bold text-bn-ink">نص الموافقة</p>
+                  <blockquote className="rounded-xl bg-bn-cream px-3 py-2 text-sm text-bn-ink">
+                    {selectedType.text}
+                  </blockquote>
+                </div>
+              )}
             </div>
             )
           }))}

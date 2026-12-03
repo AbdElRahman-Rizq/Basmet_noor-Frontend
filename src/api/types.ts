@@ -120,7 +120,8 @@ export interface KnowledgeSource {
 
 /**
  * Consent type (GET /consent-types). The id is used as the select value
- * only and must never be shown in the UI.
+ * only and must never be shown in the UI. `version` and `text` are owned
+ * by the backend (config/consents.php) and shown read-only.
  */
 export interface ConsentType {
   id: string
@@ -129,15 +130,20 @@ export interface ConsentType {
   is_required: boolean
   display_order: number
   is_active: boolean
+  version: string
+  text: string
   created_at: string
   updated_at: string
 }
 
-/** One consent entry of POST /children (RegisterChildRequest). */
+/**
+ * One consent entry of POST /children (RegisterChildRequest).
+ * The backend owns version and text: the client sends the type id only
+ * (plus an optional accepted_at); version/text sent by the client are
+ * rejected with 422.
+ */
 export interface ConsentInput {
   consent_type_id: string
-  consent_version: string
-  consent_text_snapshot: string
   accepted_at?: string
 }
 
