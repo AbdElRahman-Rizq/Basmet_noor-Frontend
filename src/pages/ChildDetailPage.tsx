@@ -4,6 +4,7 @@ import { ApiError, childrenApi } from '../api'
 import type { ChildDetail } from '../api'
 import { Field } from '../components/Field'
 import { useAuth } from '../auth/AuthContext'
+import { apiErrorMessage, validationFieldMessage } from '../lib/displayText'
 import { EMPTY_VALUE, formatDate, formatDateTime, formatValue } from '../lib/format'
 import { useKnowledgeSources } from '../lib/useKnowledgeSources'
 
@@ -18,7 +19,7 @@ function errorMessage(err: unknown): string {
     if (err.status === 404 || err.status === 403) {
       return 'الطفل غير موجود أو لا تملك صلاحية عرضه.'
     }
-    return err.message
+    return apiErrorMessage(err)
   }
   return 'حدث خطأ غير متوقع. حاول مرة أخرى.'
 }
@@ -116,17 +117,12 @@ export function ChildDetailPage() {
         } else if (err.code === 'VALIDATION_ERROR') {
           const mapped: Record<string, string> = {}
           for (const key of Object.keys(err.details)) {
-            const value = err.details[key]
-            if (typeof value === 'string') mapped[key] = value
-            else if (Array.isArray(value)) {
-              const first = value.find((item): item is string => typeof item === 'string')
-              if (first) mapped[key] = first
-            }
+            mapped[key] = validationFieldMessage(key)
           }
           if (Object.keys(mapped).length > 0) setEditErrors(mapped)
-          else setEditErrors({ form: err.message })
+          else setEditErrors({ form: apiErrorMessage(err) })
         } else {
-          setEditErrors({ form: err.message })
+          setEditErrors({ form: apiErrorMessage(err) })
         }
       } else {
         setEditErrors({ form: 'حدث خطأ غير متوقع. حاول مرة أخرى.' })

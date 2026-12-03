@@ -8,6 +8,7 @@ import { FormField } from '../components/FormField'
 import { Logo } from '../components/Logo'
 import { fieldErrorsFromApiError } from '../lib/apiErrors'
 import type { FieldErrors } from '../lib/apiErrors'
+import { apiErrorMessage, validationFieldMessage } from '../lib/displayText'
 
 export function LoginPage() {
   const { user, loading, login } = useAuth()
@@ -29,18 +30,28 @@ export function LoginPage() {
     e.preventDefault()
     setFormError(null)
     setFieldErrors({})
+    // The form is noValidate: native browser bubbles would follow the
+    // browser's language, so empty fields get an Arabic message here.
+    if (email.trim() === '' || password === '') {
+      setFormError('البريد الإلكتروني وكلمة المرور مطلوبان.')
+      return
+    }
     setSubmitting(true)
     try {
       await login(email.trim(), password)
       navigate(from, { replace: true })
     } catch (err) {
       if (err instanceof ApiError) {
+        // Backend detail messages are English, so they are never shown
+        // as-is: each field gets the Arabic message for its key.
         const errors = fieldErrorsFromApiError(err)
-        setFieldErrors(errors)
+        const arabicErrors: FieldErrors = {}
+        for (const key of Object.keys(errors)) arabicErrors[key] = validationFieldMessage(key)
+        setFieldErrors(arabicErrors)
         // 422 with field details → show them under the inputs; everything else
         // keeps the existing single-banner behaviour.
-        if (Object.keys(errors).length === 0) {
-          setFormError(err.message)
+        if (Object.keys(arabicErrors).length === 0) {
+          setFormError(apiErrorMessage(err))
         }
       } else {
         setFormError('حدث خطأ غير متوقع. حاول مرة أخرى.')
@@ -61,7 +72,7 @@ export function LoginPage() {
 
         <FormError message={formError} />
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
           <FormField label="البريد الإلكتروني" error={fieldErrors.email}>
             <input
               type="email"

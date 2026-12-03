@@ -10,6 +10,14 @@ import type {
   ImportResult,
 } from '../api'
 import { useAuth } from '../auth/AuthContext'
+import {
+  apiErrorMessage,
+  fieldLabel,
+  importRowStatusLabel,
+  previewNoticeMessage,
+  previewRowErrorMessage,
+  validationFieldMessage,
+} from '../lib/displayText'
 import { formatDateTime } from '../lib/format'
 
 type Errors = Record<string, string>
@@ -25,23 +33,13 @@ function latinLetterCount(value: string): number {
   return (value.match(/[A-Za-z]/g) ?? []).length
 }
 
-function fieldError(details: Record<string, unknown>, key: string): string | null {
-  const value = details[key]
-  if (typeof value === 'string') return value
-  if (Array.isArray(value)) {
-    const first = value.find((item): item is string => typeof item === 'string')
-    return first ?? null
-  }
-  return null
-}
-
-/** Pulls backend validation messages (`error.details`) into per-field errors. */
+/** Pulls backend validation errors (`error.details`) into per-field errors. */
 function validationErrors(err: ApiError): Errors {
   const errors: Errors = {}
   if (err.code !== 'VALIDATION_ERROR') return errors
   for (const key of Object.keys(err.details)) {
-    const message = fieldError(err.details, key)
-    if (message) errors[key] = message
+    // Backend detail messages are English, so they are never shown as-is.
+    errors[key] = validationFieldMessage(key)
   }
   return errors
 }
@@ -145,9 +143,9 @@ export function ImportWorkbookPage() {
   function validateFile(): Errors {
     const next: Errors = {}
     if (file === null) {
-      next.file = 'اختر ملف Excel أولًا.'
+      next.file = 'اختر ملف إكسل أولًا.'
     } else if (!/\.xlsx?m$/i.test(file.name)) {
-      next.file = 'الملف لازم يكون بصيغة Excel (.xlsm أو .xlsx).'
+      next.file = 'الملف لازم يكون بصيغة إكسل (.xlsm أو .xlsx).'
     } else if (file.size > MAX_FILE_BYTES) {
       next.file = 'حجم الملف لا يزيد عن 10 ميجابايت.'
     }
@@ -201,7 +199,7 @@ export function ImportWorkbookPage() {
           next[fieldKey] = 'الاسم لا يزيد عن 120 حرفًا.'
         } else if (latinLetterCount(value) < 2) {
           next[fieldKey] =
-            'الاسم لازم يحتوي على حرفين لاتينيين (A-Z) على الأقل — رمز الطفل بيتشتق منهم.'
+            'الاسم لازم يحتوي على حرفين لاتينيين على الأقل — رمز الطفل بيتشتق منهم.'
         }
       }
     }
@@ -254,7 +252,7 @@ export function ImportWorkbookPage() {
         return
       }
     }
-    setFormError(err.message)
+    setFormError(apiErrorMessage(err))
   }
 
   function initNamesForPreview(nextPreview: ImportPreview) {
@@ -379,7 +377,7 @@ export function ImportWorkbookPage() {
         <Link to="/children" className="inline-block text-sm font-bold text-bn-green-dark hover:underline">
           ← العودة إلى قائمة الأطفال
         </Link>
-        <h1 className="mt-4 text-xl">استيراد أطفال من ملف Excel</h1>
+        <h1 className="mt-4 text-xl">استيراد أطفال من ملف إكسل</h1>
         <p className="mt-2 text-sm text-bn-muted">
           ارفع ملف الاستمارة (.xlsm أو .xlsx) لمعاينته أولًا — مفيش حاجة بتتسجّل غير بعد
           ما تراجع الصفوف وتأكد الاستيراد بنفسك. الأسماء اللي بتدخلها هنا بتتستخدم
@@ -546,7 +544,7 @@ export function ImportWorkbookPage() {
                     <ul className="mt-2 space-y-1 text-sm">
                       {row.errors.map((error, i) => (
                         <li key={i} className="font-semibold text-bn-error">
-                          {error.code}: {error.message}
+                          {previewRowErrorMessage(error)}
                         </li>
                       ))}
                     </ul>
@@ -556,13 +554,18 @@ export function ImportWorkbookPage() {
             </div>
           )}
 
-          {preview.notices.length > 0 && (
+          {preview.notices
+            .map((notice) => previewNoticeMessage(notice))
+            .filter((notice): notice is string => notice !== null).length > 0 && (
             <div className="mt-4">
               <h3 className="text-sm font-bold">ملاحظات</h3>
               <ul className="mt-1 list-disc space-y-1 ps-5 text-sm text-bn-muted">
-                {preview.notices.map((notice, i) => (
-                  <li key={i}>{notice}</li>
-                ))}
+                {preview.notices
+                  .map((notice) => previewNoticeMessage(notice))
+                  .filter((notice): notice is string => notice !== null)
+                  .map((notice, i) => (
+                    <li key={i}>{notice}</li>
+                  ))}
               </ul>
             </div>
           )}
@@ -570,11 +573,17 @@ export function ImportWorkbookPage() {
           {Object.keys(preview.unsupported_fields).length > 0 && (
             <div className="mt-4">
               <h3 className="text-sm font-bold">حقول غير مدعومة في الملف</h3>
-              {Object.entries(preview.unsupported_fields).map(([sheet, fields]) => (
-                <p key={sheet} className="mt-1 text-sm text-bn-muted">
-                  {sheet}: {fields.join('، ')}
-                </p>
-              ))}
+              {Object.entries(preview.unsupported_fields).map(([sheet, fields]) => {
+                const labels = fields
+                  .map((field) => fieldLabel(field))
+                  .filter((label): label is string => label !== null)
+                if (labels.length === 0) return null
+                return (
+                  <p key={sheet} className="mt-1 text-sm text-bn-muted">
+                    {sheet}: {labels.join('، ')}
+                  </p>
+                )
+              })}
             </div>
           )}
 
@@ -597,7 +606,7 @@ export function ImportWorkbookPage() {
           <p className="mt-2 text-sm text-bn-muted">
             ملف الاستمارة مفيهوش اسم ولي الأمر، فاكتب اسم الطفل واسم ولي الأمر بالإنجليزية
             لكل صف تسجيل — الأسماء دي لاشتقاق رمز الطفل بس، ولا بتتخزّن ولا بتظهر بعد
-            الاستيراد. وكل اسم لازم يحتوي على حرفين لاتينيين (A-Z) على الأقل.
+            الاستيراد. وكل اسم لازم يحتوي على حرفين لاتينيين على الأقل.
           </p>
           <form onSubmit={(e) => void handleRepreview(e)} noValidate className="mt-4 space-y-4">
             {registrationRows.map((row) => {
@@ -698,7 +707,7 @@ export function ImportWorkbookPage() {
           <div className="mt-4 space-y-2">
             {result.rows.map((row, i) => (
               <p key={i} className="text-sm">
-                {row.sheet} — صف {row.row} ({kindLabel(row.kind)}): {row.status}
+                {row.sheet} — صف {row.row} ({kindLabel(row.kind)}): {importRowStatusLabel(row.status)}
               </p>
             ))}
           </div>

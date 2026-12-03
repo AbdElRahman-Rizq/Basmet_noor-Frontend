@@ -75,7 +75,7 @@ async function execute<T>(
     const message =
       envelope !== null && envelope.success === false
         ? envelope.message
-        : `خطأ في الخادم (HTTP ${response.status})`
+        : `خطأ في الخادم (رمز ${response.status})`
     const details =
       envelope !== null && envelope.success === false ? envelope.error.details : {}
     throw new ApiError(response.status, code, message, details)

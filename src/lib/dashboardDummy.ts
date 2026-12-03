@@ -45,10 +45,10 @@ export interface RecentCase {
 }
 
 export const RECENT_CASES: RecentCase[] = [
-  { childCode: 'AHMO1', branchName: 'Main Branch (Placeholder)', specialistName: 'أ. منى علي', assignedAt: '2026-12-01' },
-  { childCode: 'MONA2', branchName: 'Second Branch (Placeholder)', specialistName: 'أ. أحمد حسن', assignedAt: '2026-11-30' },
-  { childCode: 'KARE3', branchName: 'Main Branch (Placeholder)', specialistName: null, assignedAt: null },
-  { childCode: 'SAMI4', branchName: 'Second Branch (Placeholder)', specialistName: 'أ. سارة محمود', assignedAt: '2026-11-28' },
+  { childCode: 'AHMO1', branchName: 'الفرع الرئيسي (مؤقت)', specialistName: 'أ. منى علي', assignedAt: '2026-12-01' },
+  { childCode: 'MONA2', branchName: 'الفرع الثاني (مؤقت)', specialistName: 'أ. أحمد حسن', assignedAt: '2026-11-30' },
+  { childCode: 'KARE3', branchName: 'الفرع الرئيسي (مؤقت)', specialistName: null, assignedAt: null },
+  { childCode: 'SAMI4', branchName: 'الفرع الثاني (مؤقت)', specialistName: 'أ. سارة محمود', assignedAt: '2026-11-28' },
 ]
 
 export interface CasesByBranch {
@@ -57,8 +57,8 @@ export interface CasesByBranch {
 }
 
 export const CASES_BY_BRANCH: CasesByBranch[] = [
-  { branchName: 'Main Branch (Placeholder)', count: 18 },
-  { branchName: 'Second Branch (Placeholder)', count: 14 },
+  { branchName: 'الفرع الرئيسي (مؤقت)', count: 18 },
+  { branchName: 'الفرع الثاني (مؤقت)', count: 14 },
 ]
 
 export interface WeeklyRegistrations {

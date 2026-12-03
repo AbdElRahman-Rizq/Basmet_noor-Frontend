@@ -3,7 +3,8 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, buildCasesQuery, casesApi } from '../api'
 import type { Branch, CaseFile, CaseFilters, PageMeta, Specialist } from '../api'
-import { EMPTY_VALUE, formatDateTime, formatValue } from '../lib/format'
+import { apiErrorMessage, caseStatusLabel } from '../lib/displayText'
+import { EMPTY_VALUE, formatDateTime } from '../lib/format'
 import { useBranches } from '../lib/useBranches'
 import { useSpecialists } from '../lib/useSpecialists'
 
@@ -20,7 +21,7 @@ function errorMessage(err: unknown): string {
     if (err.code === 'VALIDATION_ERROR') {
       return 'قيمة أحد الفلاتر غير صالحة.'
     }
-    return err.message
+    return apiErrorMessage(err)
   }
   return 'حدث خطأ غير متوقع. حاول مرة أخرى.'
 }
@@ -275,7 +276,7 @@ export function CasesPage() {
                   </td>
                   <td className="px-3 py-3">
                     <span className="rounded-lg bg-bn-green-tint px-2 py-0.5 text-xs font-bold text-bn-green-dark">
-                      {formatValue(c.status)}
+                      {caseStatusLabel(c.status)}
                     </span>
                   </td>
                   <td className="px-3 py-3">{formatDateTime(c.assigned_at)}</td>

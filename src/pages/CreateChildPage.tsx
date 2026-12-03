@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, childrenApi, consentTypesApi, knowledgeSourcesApi } from '../api'
 import type { ConsentInput, ConsentType, KnowledgeSource } from '../api'
 import { useAuth } from '../auth/AuthContext'
+import { apiErrorMessage, validationFieldMessage } from '../lib/displayText'
 
 type Errors = Record<string, string>
 
@@ -21,23 +22,13 @@ function latinLetterCount(value: string): number {
   return (value.match(/[A-Za-z]/g) ?? []).length
 }
 
-function fieldError(details: Record<string, unknown>, key: string): string | null {
-  const value = details[key]
-  if (typeof value === 'string') return value
-  if (Array.isArray(value)) {
-    const first = value.find((item): item is string => typeof item === 'string')
-    return first ?? null
-  }
-  return null
-}
-
-/** Pulls backend validation messages (`error.details`) into per-field errors. */
+/** Pulls backend validation errors (`error.details`) into per-field errors. */
 function validationErrors(err: ApiError): Errors {
   const errors: Errors = {}
   if (err.code !== 'VALIDATION_ERROR') return errors
   for (const key of Object.keys(err.details)) {
-    const message = fieldError(err.details, key)
-    if (message) errors[key] = message
+    // Backend detail messages are English, so they are never shown as-is.
+    errors[key] = validationFieldMessage(key)
   }
   return errors
 }
@@ -133,11 +124,11 @@ export function CreateChildPage() {
     if (childName.trim() === '') next.child_name = 'اسم الطفل مطلوب.'
     else if (childName.trim().length > 120) next.child_name = 'اسم الطفل لا يزيد عن 120 حرفًا.'
     else if (latinLetterCount(childName) < 2)
-      next.child_name = 'الاسم لازم يحتوي على حرفين لاتينيين (A-Z) على الأقل — رمز الطفل بيتشتق منهم.'
+      next.child_name = 'الاسم لازم يحتوي على حرفين لاتينيين على الأقل — رمز الطفل بيتشتق منهم.'
     if (parentName.trim() === '') next.parent_name = 'اسم ولي الأمر مطلوب.'
     else if (parentName.trim().length > 120) next.parent_name = 'اسم ولي الأمر لا يزيد عن 120 حرفًا.'
     else if (latinLetterCount(parentName) < 2)
-      next.parent_name = 'الاسم لازم يحتوي على حرفين لاتينيين (A-Z) على الأقل — رمز الطفل بيتشتق منهم.'
+      next.parent_name = 'الاسم لازم يحتوي على حرفين لاتينيين على الأقل — رمز الطفل بيتشتق منهم.'
 
     const parsedAge = Number.parseInt(age, 10)
     if (age.trim() === '') next.age = 'العمر مطلوب.'
@@ -218,14 +209,14 @@ export function CreateChildPage() {
         if (err.status === 403) {
           setSubmitError('لا تملك صلاحية تسجيل طفل.')
         } else if (err.code === 'CHILD_NAME_UNCONFIRMABLE') {
-          const message = 'كل اسم لازم يحتوي على حرفين لاتينيين (A-Z) على الأقل — رمز الطفل بيتشتق منهم.'
+          const message = 'كل اسم لازم يحتوي على حرفين لاتينيين على الأقل — رمز الطفل بيتشتق منهم.'
           setErrors({ child_name: message, parent_name: message })
         } else if (err.code === 'VALIDATION_ERROR') {
           const mapped = validationErrors(err)
           if (Object.keys(mapped).length > 0) setErrors(mapped)
-          else setSubmitError(err.message)
+          else setSubmitError(apiErrorMessage(err))
         } else {
-          setSubmitError(err.message)
+          setSubmitError(apiErrorMessage(err))
         }
       } else {
         setSubmitError('حدث خطأ غير متوقع. حاول مرة أخرى.')
@@ -269,7 +260,7 @@ export function CreateChildPage() {
       <h1 className="mt-4 text-xl">تسجيل طفل جديد</h1>
       <p className="mt-2 text-sm text-bn-muted">
         اسم الطفل واسم ولي الأمر يُستخدمان لاشتقاق رمز الطفل فقط، ولا يُخزَّنان ولا يظهران بعد التسجيل.
-        وكل اسم لازم يحتوي على حرفين لاتينيين (A-Z) على الأقل — غير كده الـ backend بيرفض التسجيل.
+        وكل اسم لازم يحتوي على حرفين لاتينيين على الأقل — غير كده النظام بيرفض التسجيل.
       </p>
 
       <form onSubmit={(e) => void handleSubmit(e)} noValidate className="mt-6 space-y-5">
