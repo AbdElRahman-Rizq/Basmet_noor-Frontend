@@ -31,10 +31,16 @@ async function execute<T>(
     headers.Authorization = `Bearer ${token}`
   }
 
-  let payload: string | undefined
+  let payload: string | FormData | undefined
   if (body !== undefined) {
-    headers['Content-Type'] = 'application/json'
-    payload = JSON.stringify(body)
+    if (body instanceof FormData) {
+      // Multipart upload (workbook import preview): fetch sets the
+      // Content-Type with the boundary itself, so no header is set here.
+      payload = body
+    } else {
+      headers['Content-Type'] = 'application/json'
+      payload = JSON.stringify(body)
+    }
   }
 
   let response: Response
@@ -93,6 +99,8 @@ export const api = {
   /** GET that also returns the pagination `meta` of list endpoints. */
   getPage: <T>(path: string) => requestPage<T>(path),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+  /** POST a multipart FormData body (workbook import preview). */
+  postForm: <T>(path: string, form: FormData) => request<T>('POST', path, form),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
   delete: <T>(path: string) => request<T>('DELETE', path),

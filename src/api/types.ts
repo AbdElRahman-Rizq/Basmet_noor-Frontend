@@ -121,7 +121,9 @@ export interface KnowledgeSource {
 /**
  * Consent type (GET /consent-types). The id is used as the select value
  * only and must never be shown in the UI. `version` and `text` are owned
- * by the backend (config/consents.php) and shown read-only.
+ * by the backend (config/consents.php) and shown read-only. The import
+ * endpoints still require them to be sent (D-073) — the UI pre-fills
+ * them from this endpoint instead of asking staff to type them.
  */
 export interface ConsentType {
   id: string
@@ -204,4 +206,81 @@ export interface Branch {
   is_active: boolean
   created_at: string
   updated_at: string
+}
+
+/**
+ * Workbook import preview (POST /imports/preview → `data`).
+ * From backend code `app/Import/ImportPreview.php` + `ImportPreviewRow.php`:
+ * the response is value-free — sheet names, row numbers, field keys, neutral
+ * error codes and eligibility only. No cell values or names are ever returned.
+ */
+export interface ImportPreviewRowError {
+  field: string
+  code: string
+  message: string
+}
+
+export interface ImportPreviewRow {
+  sheet_key: string
+  sheet: string
+  row: number
+  kind: 'registration' | 'appointment'
+  eligible: boolean
+  fields: string[]
+  errors: ImportPreviewRowError[]
+}
+
+export interface ImportPreviewSummary {
+  total_rows: number
+  eligible_rows: number
+  ineligible_rows: number
+}
+
+export interface ImportPreview {
+  token: string
+  expires_at: string
+  workbook: {
+    contains_macros: boolean
+    sheets: Record<string, string>
+  }
+  summary: ImportPreviewSummary
+  rows: ImportPreviewRow[]
+  unsupported_fields: Record<string, string[]>
+  unmapped_columns: Record<string, string[]>
+  notices: string[]
+}
+
+/**
+ * Transient per-row names for a registration row (D-056). The workbook has
+ * no parent-name column, so staff supply both names in English for code
+ * generation only; they are never stored, logged or returned, and must be
+ * re-supplied at confirmation.
+ */
+export interface ImportRegistrationName {
+  row: number
+  child_name: string
+  parent_name: string
+}
+
+/**
+ * Workbook import result (POST /imports/{token}/confirm → `data`, 201).
+ * From backend code `app/Import/ImportResult.php`. Child codes are NOT
+ * returned — created children are found in the children list.
+ */
+export interface ImportResultRow {
+  sheet: string
+  row: number
+  kind: string
+  status: string
+}
+
+export interface ImportResult {
+  import_id: string
+  summary: {
+    children_created: number
+    appointments_created: number
+    consent_records: number
+    rows_imported: number
+  }
+  rows: ImportResultRow[]
 }
