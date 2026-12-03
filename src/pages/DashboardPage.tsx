@@ -29,7 +29,11 @@ function EmptySection({ title }: { title: string }) {
 
 export function DashboardPage() {
   const { user } = useAuth()
-  const demoMode = import.meta.env.VITE_DEMO_MODE === 'true'
+  // Demo branch: demo data is ON by default so this branch is presentable
+  // out of the box. Set VITE_DEMO_MODE=false to hide it. Do not merge this
+  // branch back into feat/children-muse-integration or master — the default
+  // there is off on purpose.
+  const demoMode = import.meta.env.VITE_DEMO_MODE !== 'false'
   const [demo, setDemo] = useState<DemoData | null>(null)
 
   useEffect(() => {
