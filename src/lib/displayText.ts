@@ -274,3 +274,52 @@ export function validationFieldMessage(key: string): string {
   if (normalized === 'file') return 'ملف الاستمارة غير صالح.'
   return 'القيمة غير صالحة.'
 }
+
+/**
+ * Dates are entered as plain text (`يوم/شهر/سنة`) instead of a native date
+ * input: the browser renders a native date input's placeholder in the
+ * browser's own language (`mm/dd/yyyy`), which the page cannot localize.
+ * Accepts `dd/mm/yyyy`, `dd-mm-yyyy`, or a pasted ISO `yyyy-mm-dd` and
+ * returns an ISO date, or null when the text is not a real calendar date.
+ */
+export function parseDisplayDate(text: string): string | null {
+  const trimmed = text.trim()
+  if (trimmed === '') return null
+  const dmy = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/)
+  if (dmy) {
+    const [, d, m, y] = dmy
+    const day = Number(d)
+    const month = Number(m)
+    const year = Number(y)
+    const date = new Date(Date.UTC(year, month - 1, day))
+    if (
+      date.getUTCFullYear() === year &&
+      date.getUTCMonth() === month - 1 &&
+      date.getUTCDate() === day
+    ) {
+      return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
+    }
+    return null
+  }
+  const iso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (iso) {
+    const [, y, m, d] = iso
+    const date = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)))
+    if (
+      date.getUTCFullYear() === Number(y) &&
+      date.getUTCMonth() === Number(m) - 1 &&
+      date.getUTCDate() === Number(d)
+    ) {
+      return trimmed
+    }
+  }
+  return null
+}
+
+/** ISO `yyyy-mm-dd` → `dd/mm/yyyy` for display; empty stays empty. */
+export function toDisplayDate(iso: string | undefined): string {
+  if (!iso) return ''
+  const [y, m, d] = iso.split('-')
+  if (!y || !m || !d) return ''
+  return `${d}/${m}/${y}`
+}
