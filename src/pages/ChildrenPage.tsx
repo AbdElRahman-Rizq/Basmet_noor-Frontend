@@ -62,9 +62,14 @@ export function ChildrenPage() {
             <span className="text-sm font-semibold text-bn-muted">الإجمالي: {meta.total}</span>
           )}
           {canCreate && (
-            <button type="button" className="bn-btn-primary !px-5 !py-2 text-sm" onClick={() => navigate('/children/new')}>
-              تسجيل طفل جديد
-            </button>
+            <>
+              <button type="button" className="bn-btn-secondary !px-5 !py-2 text-sm" onClick={() => navigate('/children/import')}>
+                استيراد من ملف
+              </button>
+              <button type="button" className="bn-btn-primary !px-5 !py-2 text-sm" onClick={() => navigate('/children/new')}>
+                تسجيل طفل جديد
+              </button>
+            </>
           )}
         </div>
       </div>
