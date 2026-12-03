@@ -4,6 +4,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import { Logo } from '../components/Logo'
+import { apiErrorMessage } from '../lib/displayText'
 
 export function LoginPage() {
   const { user, loading, login } = useAuth()
@@ -23,13 +24,19 @@ export function LoginPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
+    // The form is noValidate: native browser bubbles would follow the
+    // browser's language, so empty fields get an Arabic message here.
+    if (email.trim() === '' || password === '') {
+      setError('البريد الإلكتروني وكلمة المرور مطلوبان.')
+      return
+    }
     setSubmitting(true)
     try {
       await login(email.trim(), password)
       navigate(from, { replace: true })
     } catch (err) {
       if (err instanceof ApiError) {
-        setError(err.message)
+        setError(apiErrorMessage(err))
       } else {
         setError('حدث خطأ غير متوقع. حاول مرة أخرى.')
       }
@@ -56,7 +63,7 @@ export function LoginPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
           <div>
             <label htmlFor="email" className="mb-1 block text-sm font-bold text-bn-dark">
               البريد الإلكتروني

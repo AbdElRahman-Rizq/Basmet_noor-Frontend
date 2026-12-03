@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { Logo } from '../components/Logo'
+import { roleLabel } from '../lib/displayText'
 
 const NAV_ITEMS = [
   { to: '/', label: 'لوحة التحكم', end: true },
@@ -49,7 +50,7 @@ export function AdminLayout() {
           <div className="text-sm text-bn-muted">
             {user?.role && (
               <span className="me-2 rounded-lg bg-bn-green-tint px-2 py-0.5 text-xs font-bold text-bn-green-dark">
-                {user.role.name}
+                {roleLabel(user.role?.name)}
               </span>
             )}
             <span className="font-bold text-bn-dark">{user?.name}</span>

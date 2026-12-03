@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { ApiError, casesApi, childrenApi } from '../api'
 import type { CaseFile } from '../api'
 import { Field } from '../components/Field'
-import { EMPTY_VALUE, formatDateTime, formatValue } from '../lib/format'
+import { apiErrorMessage, caseStatusLabel } from '../lib/displayText'
+import { EMPTY_VALUE, formatDateTime } from '../lib/format'
 import { useBranches } from '../lib/useBranches'
 import { useSpecialists } from '../lib/useSpecialists'
 
@@ -19,7 +20,7 @@ function errorMessage(err: unknown): string {
     if (err.status === 404 || err.status === 403) {
       return 'الحالة غير موجودة أو لا تملك صلاحية عرضها.'
     }
-    return err.message
+    return apiErrorMessage(err)
   }
   return 'حدث خطأ غير متوقع. حاول مرة أخرى.'
 }
@@ -95,7 +96,7 @@ export function CaseDetailPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
               <h1 className="text-xl">تفاصيل الحالة</h1>
               <span className="rounded-lg bg-bn-green-tint px-3 py-1 text-sm font-bold text-bn-green-dark">
-                {formatValue(caseFile.status)}
+                {caseStatusLabel(caseFile.status)}
               </span>
             </div>
 
@@ -110,7 +111,7 @@ export function CaseDetailPage() {
               </Field>
               <Field label="الفرع">{branchName}</Field>
               <Field label="الأخصائي">{specialistName}</Field>
-              <Field label="الحالة">{formatValue(caseFile.status)}</Field>
+              <Field label="الحالة">{caseStatusLabel(caseFile.status)}</Field>
               <Field label="تاريخ الإسناد">{formatDateTime(caseFile.assigned_at)}</Field>
               <Field label="تاريخ الإنشاء">{formatDateTime(caseFile.created_at)}</Field>
               <Field label="آخر تحديث">{formatDateTime(caseFile.updated_at)}</Field>

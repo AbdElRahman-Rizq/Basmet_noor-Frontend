@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, childrenApi } from '../api'
 import type { Child, PageMeta } from '../api'
 import { useAuth } from '../auth/AuthContext'
+import { apiErrorMessage } from '../lib/displayText'
 import { EMPTY_VALUE, formatDate, formatValue } from '../lib/format'
 
 interface Result {
@@ -15,7 +16,7 @@ interface Result {
 function errorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 403) return 'لا تملك صلاحية عرض قائمة الأطفال.'
-    return err.message
+    return apiErrorMessage(err)
   }
   return 'حدث خطأ غير متوقع. حاول مرة أخرى.'
 }
