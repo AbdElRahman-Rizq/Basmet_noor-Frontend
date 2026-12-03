@@ -1,13 +1,13 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import {
-  CASES_BY_BRANCH,
-  DASHBOARD_STATS,
-  RECENT_CASES,
-  RECENT_CHILDREN,
-  WEEKLY_REGISTRATIONS,
-} from '../lib/dashboardDummy'
 import { EMPTY_VALUE, formatDate } from '../lib/format'
+
+/**
+ * The demo module is loaded lazily (dynamic import) only when demo mode is
+ * on, so a normal production build never ships the fake numbers.
+ */
+type DemoData = typeof import('../lib/dashboardDummy')
 
 function StatCard({ label, value }: { label: string; value: number }) {
   return (
@@ -18,8 +18,75 @@ function StatCard({ label, value }: { label: string; value: number }) {
   )
 }
 
+function EmptySection({ title }: { title: string }) {
+  return (
+    <div className="bn-card p-6">
+      <h2 className="text-base">{title}</h2>
+      <p className="mt-4 text-sm text-bn-muted">لا توجد بيانات بعد.</p>
+    </div>
+  )
+}
+
 export function DashboardPage() {
   const { user } = useAuth()
+  const demoMode = import.meta.env.VITE_DEMO_MODE === 'true'
+  const [demo, setDemo] = useState<DemoData | null>(null)
+
+  useEffect(() => {
+    if (!demoMode) return
+    let cancelled = false
+    import('../lib/dashboardDummy').then((mod) => {
+      if (!cancelled) setDemo(mod)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [demoMode])
+
+  if (!demoMode) {
+    return (
+      <div className="space-y-6">
+        <div className="bn-card p-6">
+          <h1 className="text-xl">لوحة التحكم</h1>
+          <p className="mt-2 text-bn-ink">
+            مرحبًا {user?.name}، هذه الصفحة الرئيسية للوحة الإدارة.
+          </p>
+          <p className="mt-1 text-sm text-bn-muted">
+            لسه مفيش endpoint للإحصائيات في الـ backend، فمفيش أرقام تتعرض هنا لحد ما يتوفر.
+          </p>
+        </div>
+
+        <div className="bn-card p-6">
+          <h2 className="text-base">الإحصائيات</h2>
+          <p className="mt-4 text-sm text-bn-muted">لا توجد بيانات بعد.</p>
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <EmptySection title="أحدث الأطفال المسجّلين" />
+          <EmptySection title="أحدث الحالات" />
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <EmptySection title="الحالات حسب الفرع" />
+          <EmptySection title="تسجيلات الأطفال — آخر 4 أسابيع" />
+        </div>
+      </div>
+    )
+  }
+
+  if (!demo) {
+    return (
+      <div className="space-y-6">
+        <div className="bn-card p-6">
+          <h1 className="text-xl">لوحة التحكم</h1>
+          <p className="mt-2 text-sm text-bn-muted">جارٍ تحميل بيانات العرض…</p>
+        </div>
+      </div>
+    )
+  }
+
+  const { CASES_BY_BRANCH, DASHBOARD_STATS, RECENT_CASES, RECENT_CHILDREN, WEEKLY_REGISTRATIONS } =
+    demo
   const maxBranchCases = Math.max(...CASES_BY_BRANCH.map((row) => row.count), 1)
   const maxWeekly = Math.max(...WEEKLY_REGISTRATIONS.map((row) => row.count), 1)
 
