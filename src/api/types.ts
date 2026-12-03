@@ -158,7 +158,6 @@ export interface CreateChildRequest {
   parent_id?: string | null
   age_recorded_at?: string
   knowledge_source_id?: string | null
-  identity_verified?: boolean
   consents: ConsentInput[]
 }
 

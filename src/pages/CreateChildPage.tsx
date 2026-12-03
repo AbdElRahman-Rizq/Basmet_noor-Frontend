@@ -58,7 +58,6 @@ export function CreateChildPage() {
   const [neighborhood, setNeighborhood] = useState('')
   const [initialProblem, setInitialProblem] = useState('')
   const [knowledgeSourceId, setKnowledgeSourceId] = useState('')
-  const [identityVerified, setIdentityVerified] = useState(false)
   const [consents, setConsents] = useState<ConsentDraft[]>([{ ...EMPTY_CONSENT }])
 
   const [sources, setSources] = useState<KnowledgeSource[]>([])
@@ -221,7 +220,6 @@ export function CreateChildPage() {
         neighborhood: neighborhood.trim(),
         initial_problem: initialProblem.trim(),
         ...(knowledgeSourceId.trim() !== '' ? { knowledge_source_id: knowledgeSourceId.trim() } : {}),
-        ...(identityVerified ? { identity_verified: true } : {}),
         consents: payloadConsents,
       })
       navigate(`/children/${child.id}`)
@@ -419,16 +417,6 @@ export function CreateChildPage() {
             <p className="mt-1 text-xs font-semibold text-bn-error">{errors.initial_problem}</p>
           )}
         </div>
-
-        <label className="flex cursor-pointer items-center gap-2 text-sm font-bold text-bn-ink">
-          <input
-            type="checkbox"
-            checked={identityVerified}
-            onChange={(e) => setIdentityVerified(e.target.checked)}
-            className="h-4 w-4 accent-bn-green-dark"
-          />
-          الهوية موثّقة
-        </label>
 
         <div className="rounded-xl border border-bn-border p-4">
           <div className="flex items-center justify-between gap-4">
