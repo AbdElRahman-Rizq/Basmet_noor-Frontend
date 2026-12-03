@@ -14,13 +14,18 @@ import {
   apiErrorMessage,
   fieldLabel,
   importRowStatusLabel,
+  parseDisplayDate,
   previewNoticeMessage,
   previewRowErrorMessage,
+  toDisplayDate,
   validationFieldMessage,
 } from '../lib/displayText'
 import { formatDateTime } from '../lib/format'
 
 type Errors = Record<string, string>
+
+/** Consent draft — `accepted_at_display` is UI-only text, never sent. */
+type ConsentDraft = ConsentInput & { accepted_at_display?: string }
 
 interface NameDraft {
   child_name: string
@@ -60,7 +65,7 @@ export function ImportWorkbookPage() {
   // endpoint (the backend owns them, D-069) and shown read-only; the import
   // request rules still require them to be sent (D-073), and the server
   // discards the sent values and stores its own resolved ones.
-  const [consents, setConsents] = useState<ConsentInput[]>([])
+  const [consents, setConsents] = useState<ConsentDraft[]>([])
   const [paperConfirmed, setPaperConfirmed] = useState(false)
 
   const [preview, setPreview] = useState<ImportPreview | null>(null)
@@ -114,7 +119,7 @@ export function ImportWorkbookPage() {
   const inputsUnchanged = inputsVersion === previewInputsVersion
   const canConfirm = allEligible && inputsUnchanged && !confirming && result === null
 
-  function updateConsent(index: number, patch: Partial<ConsentInput>) {
+  function updateConsent(index: number, patch: Partial<ConsentDraft>) {
     setConsents((current) =>
       current.map((consent, i) => (i === index ? { ...consent, ...patch } : consent)),
     )
@@ -161,7 +166,9 @@ export function ImportWorkbookPage() {
     if (!paperConfirmed) {
       next.paper_consents_confirmed = 'لازم تأكد وجود الموافقات الورقية قبل المعاينة.'
     }
-    const today = new Date().toISOString().slice(0, 10)
+    // Local calendar date (not UTC): toISOString() is a day behind between
+    // midnight and 02:00 Cairo time, and would flag today as "future".
+    const today = new Date().toLocaleDateString('en-CA')
     consents.forEach((consent, index) => {
       const prefix = `consents.${index}`
       if (consent.consent_type_id.trim() === '') {
@@ -175,6 +182,13 @@ export function ImportWorkbookPage() {
       }
       if (consent.accepted_at !== undefined && consent.accepted_at !== '' && consent.accepted_at > today) {
         next[`${prefix}.accepted_at`] = 'تاريخ القبول لا يمكن أن يكون في المستقبل.'
+      }
+      if (
+        consent.accepted_at_display !== undefined &&
+        consent.accepted_at_display.trim() !== '' &&
+        (consent.accepted_at === undefined || consent.accepted_at === '')
+      ) {
+        next[`${prefix}.accepted_at`] = 'التاريخ غير صحيح — اكتبه بالشكل يوم/شهر/سنة.'
       }
     })
     const missing = requiredTypes.filter(
@@ -402,9 +416,18 @@ export function ImportWorkbookPage() {
               id="workbook-file"
               type="file"
               accept=".xlsm,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12"
-              className={inputClass(Boolean(errors.file))}
+              className="sr-only"
               onChange={handleFileChange}
             />
+            {/* The native file button renders in the browser's own language
+                ("Choose File"), so it is hidden and triggered from an Arabic
+                label instead. The input stays focusable for keyboard users. */}
+            <label
+              htmlFor="workbook-file"
+              className="bn-btn-secondary inline-block cursor-pointer !px-4 !py-2 text-sm"
+            >
+              اختر ملف الاستمارة
+            </label>
             {file && <p className="mt-1 text-xs text-bn-muted">الملف المختار: {file.name}</p>}
             {errors.file && (
               <p className="mt-1 text-xs font-semibold text-bn-error">{errors.file}</p>
@@ -458,10 +481,21 @@ export function ImportWorkbookPage() {
                       </label>
                       <input
                         id={`consent-accepted-${index}`}
-                        type="date"
+                        type="text"
+                        inputMode="numeric"
+                        dir="ltr"
+                        autoComplete="off"
+                        maxLength={10}
+                        placeholder="يوم/شهر/سنة"
                         className={inputClass(Boolean(errors[`consents.${index}.accepted_at`]))}
-                        value={consent.accepted_at ?? ''}
-                        onChange={(e) => updateConsent(index, { accepted_at: e.target.value })}
+                        value={consent.accepted_at_display ?? toDisplayDate(consent.accepted_at)}
+                        onChange={(e) => {
+                          const raw = e.target.value
+                          updateConsent(index, {
+                            accepted_at_display: raw,
+                            accepted_at: parseDisplayDate(raw) ?? '',
+                          })
+                        }}
                       />
                       {errors[`consents.${index}.accepted_at`] && (
                         <p className="mt-1 text-xs font-semibold text-bn-error">

@@ -4,13 +4,15 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, childrenApi, consentTypesApi, knowledgeSourcesApi } from '../api'
 import type { ConsentInput, ConsentType, KnowledgeSource } from '../api'
 import { useAuth } from '../auth/AuthContext'
-import { apiErrorMessage, validationFieldMessage } from '../lib/displayText'
+import { apiErrorMessage, parseDisplayDate, toDisplayDate, validationFieldMessage } from '../lib/displayText'
 
 type Errors = Record<string, string>
 
 interface ConsentDraft {
   consent_type_id: string
   accepted_at: string
+  /** Draft-only display text for the date (`يوم/شهر/سنة`) — never sent. */
+  accepted_at_display?: string
 }
 
 const EMPTY_CONSENT: ConsentDraft = {
@@ -141,7 +143,9 @@ export function CreateChildPage() {
     else if (neighborhood.trim().length > 120) next.neighborhood = 'الحي لا يزيد عن 120 حرفًا.'
     if (initialProblem.trim() === '') next.initial_problem = 'المشكلة المبدئية مطلوبة.'
 
-    const today = new Date().toISOString().slice(0, 10)
+    // Local calendar date (not UTC): toISOString() is a day behind between
+    // midnight and 02:00 Cairo time, and would flag today as "future".
+    const today = new Date().toLocaleDateString('en-CA')
     const seenTypes = new Set<string>()
     consents.forEach((consent, index) => {
       const prefix = `consents.${index}`
@@ -152,6 +156,12 @@ export function CreateChildPage() {
       else seenTypes.add(consent.consent_type_id.trim())
       if (consent.accepted_at !== '' && consent.accepted_at > today)
         next[`${prefix}.accepted_at`] = 'تاريخ القبول لا يمكن أن يكون في المستقبل.'
+      if (
+        consent.accepted_at_display !== undefined &&
+        consent.accepted_at_display.trim() !== '' &&
+        consent.accepted_at === ''
+      )
+        next[`${prefix}.accepted_at`] = 'التاريخ غير صحيح — اكتبه بالشكل يوم/شهر/سنة.'
     })
     // The backend rejects a registration missing any required type, so flag
     // it here instead of surfacing a server error after submit.
@@ -510,10 +520,21 @@ export function CreateChildPage() {
                   </label>
                   <input
                     id={`consent-accepted-${index}`}
-                    type="date"
+                    type="text"
+                    inputMode="numeric"
+                    dir="ltr"
+                    autoComplete="off"
+                    maxLength={10}
+                    placeholder="يوم/شهر/سنة"
                     className={inputClass(Boolean(errors[`consents.${index}.accepted_at`]))}
-                    value={consent.accepted_at}
-                    onChange={(e) => updateConsent(index, { accepted_at: e.target.value })}
+                    value={consent.accepted_at_display ?? toDisplayDate(consent.accepted_at)}
+                    onChange={(e) => {
+                      const raw = e.target.value
+                      updateConsent(index, {
+                        accepted_at_display: raw,
+                        accepted_at: parseDisplayDate(raw) ?? '',
+                      })
+                    }}
                   />
                   {errors[`consents.${index}.accepted_at`] && (
                     <p className="mt-1 text-xs font-semibold text-bn-error">
