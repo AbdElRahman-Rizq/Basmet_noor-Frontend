@@ -3,8 +3,8 @@ import type { ChangeEvent, FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError, consentTypesApi, importsApi } from '../api'
 import type {
-  ConsentInput,
   ConsentType,
+  ImportConsentInput,
   ImportPreview,
   ImportRegistrationName,
   ImportResult,
@@ -64,7 +64,7 @@ export function ImportWorkbookPage() {
   // stores the consents. The import request rules still require the
   // consents to be sent (D-073), and the server discards the sent values
   // and stores its own resolved ones.
-  const [consents, setConsents] = useState<ConsentInput[]>([])
+  const [consents, setConsents] = useState<ImportConsentInput[]>([])
 
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const [result, setResult] = useState<ImportResult | null>(null)

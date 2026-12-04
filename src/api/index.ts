@@ -21,6 +21,7 @@ export type {
   ConsentInput,
   CreateChildRequest,
   ConsentType,
+  ImportConsentInput,
   ImportPreview,
   ImportPreviewRow,
   ImportPreviewRowError,

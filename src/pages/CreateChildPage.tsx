@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, childrenApi, consentTypesApi, knowledgeSourcesApi } from '../api'
@@ -10,8 +10,6 @@ type Errors = Record<string, string>
 
 interface ConsentDraft {
   consent_type_id: string
-  consent_version: string
-  consent_text_snapshot: string
   accepted_at: string
   /** Draft-only display text for the date (`يوم/شهر/سنة`) — never sent. */
   accepted_at_display?: string
@@ -19,8 +17,6 @@ interface ConsentDraft {
 
 const EMPTY_CONSENT: ConsentDraft = {
   consent_type_id: '',
-  consent_version: '',
-  consent_text_snapshot: '',
   accepted_at: '',
 }
 
@@ -51,11 +47,11 @@ export function CreateChildPage() {
   const [neighborhood, setNeighborhood] = useState('')
   const [initialProblem, setInitialProblem] = useState('')
   const [knowledgeSourceId, setKnowledgeSourceId] = useState('')
-  const [identityVerified, setIdentityVerified] = useState(false)
   const [consents, setConsents] = useState<ConsentDraft[]>([{ ...EMPTY_CONSENT }])
 
   const [sources, setSources] = useState<KnowledgeSource[]>([])
   const [sourcesLoaded, setSourcesLoaded] = useState(false)
+  const [sourcesFailed, setSourcesFailed] = useState(false)
   const [consentTypes, setConsentTypes] = useState<ConsentType[]>([])
   const [consentTypesLoaded, setConsentTypesLoaded] = useState(false)
   const [consentTypesFailed, setConsentTypesFailed] = useState(false)
@@ -64,50 +60,47 @@ export function CreateChildPage() {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    let cancelled = false
+  // Lists are loaded once on mount; a failed load shows an error with a
+  // retry button instead of a manual id input — no pasted ids anywhere.
+  const loadSources = useCallback(() => {
     knowledgeSourcesApi
       .list()
       .then((list) => {
-        if (!cancelled) {
-          setSources(list.filter((source) => source.is_active))
-          setSourcesLoaded(true)
-        }
+        setSources(list.filter((source) => source.is_active))
+        setSourcesFailed(false)
+        setSourcesLoaded(true)
       })
       .catch(() => {
-        // Non-fatal: fall back to a manual id input below.
-        if (!cancelled) setSourcesLoaded(true)
+        setSourcesFailed(true)
+        setSourcesLoaded(true)
       })
-    return () => {
-      cancelled = true
-    }
   }, [])
+
+  useEffect(() => {
+    loadSources()
+  }, [loadSources])
 
   // The backend requires exactly the required consent types, no extras
   // (ConsentInputValidator): only required types are offered, one block each.
   const requiredTypes = consentTypes.filter((type) => type.is_required)
 
-  useEffect(() => {
-    let cancelled = false
+  const loadConsentTypes = useCallback(() => {
     consentTypesApi
       .list()
       .then((list) => {
-        if (!cancelled) {
-          setConsentTypes(list.filter((type) => type.is_active))
-          setConsentTypesLoaded(true)
-        }
+        setConsentTypes(list.filter((type) => type.is_active))
+        setConsentTypesFailed(false)
+        setConsentTypesLoaded(true)
       })
       .catch(() => {
-        // Non-fatal: fall back to a manual id input below.
-        if (!cancelled) {
-          setConsentTypesFailed(true)
-          setConsentTypesLoaded(true)
-        }
+        setConsentTypesFailed(true)
+        setConsentTypesLoaded(true)
       })
-    return () => {
-      cancelled = true
-    }
   }, [])
+
+  useEffect(() => {
+    loadConsentTypes()
+  }, [loadConsentTypes])
 
   // Pre-fill one consent block per required type (endpoint order) the first
   // time the list loads, so staff never pick types by hand. When no required
@@ -161,12 +154,6 @@ export function CreateChildPage() {
       else if (seenTypes.has(consent.consent_type_id.trim()))
         next[`${prefix}.consent_type_id`] = 'كل نوع موافقة يُسجَّل مرة واحدة فقط.'
       else seenTypes.add(consent.consent_type_id.trim())
-      if (consent.consent_version.trim() === '')
-        next[`${prefix}.consent_version`] = 'إصدار الموافقة مطلوب.'
-      else if (consent.consent_version.trim().length > 20)
-        next[`${prefix}.consent_version`] = 'الإصدار لا يزيد عن 20 حرفًا.'
-      if (consent.consent_text_snapshot.trim() === '')
-        next[`${prefix}.consent_text_snapshot`] = 'نص الموافقة مطلوب.'
       if (consent.accepted_at !== '' && consent.accepted_at > today)
         next[`${prefix}.accepted_at`] = 'تاريخ القبول لا يمكن أن يكون في المستقبل.'
       if (
@@ -190,6 +177,10 @@ export function CreateChildPage() {
     (type) => !consents.some((consent) => consent.consent_type_id === type.id),
   )
 
+  /** Submit stays disabled until both pick-lists load — no pasted ids. */
+  const listsReady =
+    sourcesLoaded && !sourcesFailed && consentTypesLoaded && !consentTypesFailed
+
   function addConsent() {
     const firstMissing = missingRequiredTypes[0]
     setConsents((current) => [
@@ -207,8 +198,6 @@ export function CreateChildPage() {
 
     const payloadConsents: ConsentInput[] = consents.map((consent) => ({
       consent_type_id: consent.consent_type_id.trim(),
-      consent_version: consent.consent_version.trim(),
-      consent_text_snapshot: consent.consent_text_snapshot.trim(),
       ...(consent.accepted_at !== '' ? { accepted_at: consent.accepted_at } : {}),
     }))
 
@@ -222,7 +211,6 @@ export function CreateChildPage() {
         neighborhood: neighborhood.trim(),
         initial_problem: initialProblem.trim(),
         ...(knowledgeSourceId.trim() !== '' ? { knowledge_source_id: knowledgeSourceId.trim() } : {}),
-        ...(identityVerified ? { identity_verified: true } : {}),
         consents: payloadConsents,
       })
       navigate(`/children/${child.id}`)
@@ -373,7 +361,20 @@ export function CreateChildPage() {
             </label>
             {!sourcesLoaded ? (
               <p className="py-2 text-sm text-bn-muted">جارٍ تحميل مصادر المعرفة…</p>
-            ) : sources.length > 0 ? (
+            ) : sourcesFailed ? (
+              <div>
+                <p role="alert" className="text-sm font-semibold text-bn-error">
+                  تعذّر تحميل مصادر المعرفة.
+                </p>
+                <button
+                  type="button"
+                  className="bn-btn-secondary mt-2 !px-4 !py-1.5 text-sm"
+                  onClick={loadSources}
+                >
+                  إعادة المحاولة
+                </button>
+              </div>
+            ) : (
               <select
                 id="knowledge-source"
                 className="bn-input"
@@ -387,20 +388,6 @@ export function CreateChildPage() {
                   </option>
                 ))}
               </select>
-            ) : (
-              <input
-                id="knowledge-source"
-                type="text"
-                className="bn-input"
-                placeholder="معرّف مصدر المعرفة"
-                value={knowledgeSourceId}
-                onChange={(e) => setKnowledgeSourceId(e.target.value)}
-              />
-            )}
-            {sources.length === 0 && sourcesLoaded && (
-              <p className="mt-1 text-xs text-bn-muted">
-                تعذّر تحميل قائمة مصادر المعرفة — أدخل المعرّف يدويًا أو اتركه فارغًا.
-              </p>
             )}
           </div>
         </div>
@@ -420,16 +407,6 @@ export function CreateChildPage() {
             <p className="mt-1 text-xs font-semibold text-bn-error">{errors.initial_problem}</p>
           )}
         </div>
-
-        <label className="flex cursor-pointer items-center gap-2 text-sm font-bold text-bn-ink">
-          <input
-            type="checkbox"
-            checked={identityVerified}
-            onChange={(e) => setIdentityVerified(e.target.checked)}
-            className="h-4 w-4 accent-bn-green-dark"
-          />
-          الهوية موثّقة
-        </label>
 
         <div className="rounded-xl border border-bn-border p-4">
           <div className="flex items-center justify-between gap-4">
@@ -453,11 +430,26 @@ export function CreateChildPage() {
 
           {!consentTypesLoaded ? (
             <p className="mt-4 text-sm text-bn-muted">جارٍ تحميل أنواع الموافقات…</p>
+          ) : consentTypesFailed ? (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border border-bn-error/30 bg-bn-error/10 px-4 py-3"
+            >
+              <p className="text-sm font-semibold text-bn-error">تعذّر تحميل أنواع الإقرارات.</p>
+              <button
+                type="button"
+                className="bn-btn-secondary mt-2 !px-4 !py-1.5 text-sm"
+                onClick={loadConsentTypes}
+              >
+                إعادة المحاولة
+              </button>
+            </div>
           ) : (
             consents.map((consent, index) => {
               // The block title is the type name when known; the id stays an
               // internal select value and is never shown to the user.
-              const typeName = requiredTypes.find((type) => type.id === consent.consent_type_id)?.name
+              const selectedType = requiredTypes.find((type) => type.id === consent.consent_type_id)
+              const typeName = selectedType?.name
               const usedElsewhere = new Set(
                 consents.filter((_, i) => i !== index).map((other) => other.consent_type_id),
               )
@@ -489,64 +481,34 @@ export function CreateChildPage() {
                       >
                         نوع الموافقة *
                       </label>
-                      {consentTypesFailed ? (
-                        <input
-                          id={`consent-type-${index}`}
-                          type="text"
-                          className={inputClass(Boolean(errors[`consents.${index}.consent_type_id`]))}
-                          value={consent.consent_type_id}
-                          placeholder="معرّف نوع الموافقة"
-                          onChange={(e) => updateConsent(index, { consent_type_id: e.target.value })}
-                        />
-                      ) : (
-                        <select
-                          id={`consent-type-${index}`}
-                          className={inputClass(Boolean(errors[`consents.${index}.consent_type_id`]))}
-                          value={consent.consent_type_id}
-                          onChange={(e) => updateConsent(index, { consent_type_id: e.target.value })}
-                        >
-                          <option value="">— اختر نوع الموافقة —</option>
-                          {availableTypes.map((type) => (
-                            <option key={type.id} value={type.id}>
-                              {type.name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
+                      <select
+                        id={`consent-type-${index}`}
+                        className={inputClass(Boolean(errors[`consents.${index}.consent_type_id`]))}
+                        value={consent.consent_type_id}
+                        onChange={(e) => updateConsent(index, { consent_type_id: e.target.value })}
+                      >
+                        <option value="">— اختر نوع الموافقة —</option>
+                        {availableTypes.map((type) => (
+                          <option key={type.id} value={type.id}>
+                            {type.name}
+                          </option>
+                        ))}
+                      </select>
                       {errors[`consents.${index}.consent_type_id`] && (
                         <p className="mt-1 text-xs font-semibold text-bn-error">
                           {errors[`consents.${index}.consent_type_id`]}
                         </p>
                       )}
-                      {consentTypesFailed && (
-                        <p className="mt-1 text-xs text-bn-muted">
-                          تعذّر تحميل قائمة أنواع الموافقات — أدخل المعرّف يدويًا.
-                        </p>
-                      )}
                     </div>
 
-                <div>
-                  <label
-                    htmlFor={`consent-version-${index}`}
-                    className="mb-1 block text-sm font-bold text-bn-ink"
-                  >
-                    إصدار الموافقة *
-                  </label>
-                  <input
-                    id={`consent-version-${index}`}
-                    type="text"
-                    className={inputClass(Boolean(errors[`consents.${index}.consent_version`]))}
-                    value={consent.consent_version}
-                    maxLength={20}
-                    placeholder="مثال: 1.0"
-                    onChange={(e) => updateConsent(index, { consent_version: e.target.value })}
-                  />
-                  {errors[`consents.${index}.consent_version`] && (
-                    <p className="mt-1 text-xs font-semibold text-bn-error">
-                      {errors[`consents.${index}.consent_version`]}
-                    </p>
-                  )}
-                </div>
+                    {selectedType && (
+                      <div>
+                        <p className="mb-1 text-sm font-bold text-bn-ink">إصدار الموافقة</p>
+                        <p className="text-sm" dir="ltr">
+                          {selectedType.version}
+                        </p>
+                      </div>
+                    )}
 
                 <div>
                   <label
@@ -581,26 +543,14 @@ export function CreateChildPage() {
                 </div>
               </div>
 
-              <div>
-                <label
-                  htmlFor={`consent-text-${index}`}
-                  className="mb-1 block text-sm font-bold text-bn-ink"
-                >
-                  نص الموافقة *
-                </label>
-                <textarea
-                  id={`consent-text-${index}`}
-                  rows={2}
-                  className={inputClass(Boolean(errors[`consents.${index}.consent_text_snapshot`]))}
-                  value={consent.consent_text_snapshot}
-                  onChange={(e) => updateConsent(index, { consent_text_snapshot: e.target.value })}
-                />
-                {errors[`consents.${index}.consent_text_snapshot`] && (
-                  <p className="mt-1 text-xs font-semibold text-bn-error">
-                    {errors[`consents.${index}.consent_text_snapshot`]}
-                  </p>
-                )}
-              </div>
+              {selectedType && (
+                <div>
+                  <p className="mb-1 text-sm font-bold text-bn-ink">نص الموافقة</p>
+                  <blockquote className="rounded-xl bg-bn-cream px-3 py-2 text-sm text-bn-ink">
+                    {selectedType.text}
+                  </blockquote>
+                </div>
+              )}
             </div>
             )
           }))}
@@ -616,7 +566,7 @@ export function CreateChildPage() {
         )}
 
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className="bn-btn-primary" disabled={saving}>
+          <button type="submit" className="bn-btn-primary" disabled={saving || !listsReady}>
             {saving ? 'جارٍ التسجيل…' : 'تسجيل الطفل'}
           </button>
           <Link to="/children" className="bn-btn-secondary !px-5 !py-2 text-sm">

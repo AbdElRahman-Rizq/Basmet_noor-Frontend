@@ -138,8 +138,25 @@ export interface ConsentType {
   updated_at: string
 }
 
-/** One consent entry of POST /children (RegisterChildRequest). */
+/**
+ * One consent entry of POST /children (RegisterChildRequest).
+ * The backend owns version and text: the client sends the type id only
+ * (plus an optional accepted_at); version/text sent by the client are
+ * rejected with 422.
+ */
 export interface ConsentInput {
+  consent_type_id: string
+  accepted_at?: string
+}
+
+/**
+ * One consent entry of the workbook import preview/confirm requests.
+ * Unlike direct create, the import request rules still require
+ * `consent_version` / `consent_text_snapshot` to be sent (D-073) — the
+ * server discards them and stores its own resolved values. The UI
+ * pre-fills them from GET /consent-types; staff never types them.
+ */
+export interface ImportConsentInput {
   consent_type_id: string
   consent_version: string
   consent_text_snapshot: string
@@ -163,7 +180,6 @@ export interface CreateChildRequest {
   parent_id?: string | null
   age_recorded_at?: string
   knowledge_source_id?: string | null
-  identity_verified?: boolean
   consents: ConsentInput[]
 }
 
