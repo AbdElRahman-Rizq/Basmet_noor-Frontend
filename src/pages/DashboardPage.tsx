@@ -56,7 +56,7 @@ export function DashboardPage() {
             مرحبًا {user?.name}، هذه الصفحة الرئيسية للوحة الإدارة.
           </p>
           <p className="mt-1 text-sm text-bn-muted">
-            لسه مفيش endpoint للإحصائيات في الـ backend، فمفيش أرقام تتعرض هنا لحد ما يتوفر.
+            لا توجد خدمة إحصائيات في النظام بعد، لذلك لا تظهر أي أرقام هنا حتى تتوفر.
           </p>
         </div>
 
