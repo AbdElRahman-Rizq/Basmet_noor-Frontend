@@ -133,11 +133,11 @@ export function CreateChildPage() {
     if (childName.trim() === '') next.child_name = 'اسم الطفل مطلوب.'
     else if (childName.trim().length > 120) next.child_name = 'اسم الطفل لا يزيد عن 120 حرفًا.'
     else if (latinLetterCount(childName) < 2)
-      next.child_name = 'الاسم لازم يحتوي على حرفين لاتينيين على الأقل — رمز الطفل بيتشتق منهم.'
+      next.child_name = 'يجب أن يحتوي الاسم على حرفين لاتينيين على الأقل — يُشتق رمز الطفل منهما.'
     if (parentName.trim() === '') next.parent_name = 'اسم ولي الأمر مطلوب.'
     else if (parentName.trim().length > 120) next.parent_name = 'اسم ولي الأمر لا يزيد عن 120 حرفًا.'
     else if (latinLetterCount(parentName) < 2)
-      next.parent_name = 'الاسم لازم يحتوي على حرفين لاتينيين على الأقل — رمز الطفل بيتشتق منهم.'
+      next.parent_name = 'يجب أن يحتوي الاسم على حرفين لاتينيين على الأقل — يُشتق رمز الطفل منهما.'
 
     const parsedAge = Number.parseInt(age, 10)
     if (age.trim() === '') next.age = 'العمر مطلوب.'
@@ -180,7 +180,7 @@ export function CreateChildPage() {
     // it here instead of surfacing a server error after submit.
     if (consentTypesLoaded && !consentTypesFailed) {
       const missing = requiredTypes.filter((type) => !seenTypes.has(type.id))
-      if (missing.length > 0) next.consents = 'لازم تسجّل كل أنواع الموافقات المطلوبة.'
+      if (missing.length > 0) next.consents = 'يجب تسجيل كل أنواع الموافقات المطلوبة.'
     }
     return next
   }
@@ -231,7 +231,7 @@ export function CreateChildPage() {
         if (err.status === 403) {
           setSubmitError('لا تملك صلاحية تسجيل طفل.')
         } else if (err.code === 'CHILD_NAME_UNCONFIRMABLE') {
-          const message = 'كل اسم لازم يحتوي على حرفين لاتينيين على الأقل — رمز الطفل بيتشتق منهم.'
+          const message = 'يجب أن يحتوي كل اسم على حرفين لاتينيين على الأقل — يُشتق رمز الطفل منهما.'
           setErrors({ child_name: message, parent_name: message })
         } else if (err.code === 'VALIDATION_ERROR') {
           const mapped = validationErrors(err)
@@ -282,7 +282,7 @@ export function CreateChildPage() {
       <h1 className="mt-4 text-xl">تسجيل طفل جديد</h1>
       <p className="mt-2 text-sm text-bn-muted">
         اسم الطفل واسم ولي الأمر يُستخدمان لاشتقاق رمز الطفل فقط، ولا يُخزَّنان ولا يظهران بعد التسجيل.
-        وكل اسم لازم يحتوي على حرفين لاتينيين على الأقل — غير كده النظام بيرفض التسجيل.
+        ويجب أن يحتوي كل اسم على حرفين لاتينيين على الأقل، وإلا فلن يقبل النظام التسجيل.
       </p>
 
       <form onSubmit={(e) => void handleSubmit(e)} noValidate className="mt-6 space-y-5">
@@ -445,8 +445,7 @@ export function CreateChildPage() {
             )}
           </div>
           <p className="mt-2 text-sm text-bn-muted">
-            لازم تسجّل كل أنواع الموافقات المطلوبة، وكل نوع مرة واحدة فقط — الأنواع
-            بتتحمّل من القائمة المعتمدة.
+            يجب تسجيل كل أنواع الموافقات المطلوبة، وكل نوع مرة واحدة فقط — تُحمَّل الأنواع من القائمة المعتمدة.
           </p>
           {errors.consents && (
             <p className="mt-1 text-xs font-semibold text-bn-error">{errors.consents}</p>

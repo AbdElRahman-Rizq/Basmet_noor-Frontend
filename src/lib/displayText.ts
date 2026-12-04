@@ -106,9 +106,9 @@ export function previewRowErrorMessage(error: { code: string; field: string }): 
       return 'الاسم مطلوب لاشتقاق رمز الطفل.'
     case 'NAME_UNCONFIRMABLE':
       if (error.field === 'child_name')
-        return 'اسم الطفل لا يطابق قواعد اشتقاق الرمز — لازم حرفين لاتينيين على الأقل.'
+        return 'اسم الطفل لا يطابق قواعد اشتقاق الرمز — يجب أن يحتوي على حرفين لاتينيين على الأقل.'
       if (error.field === 'parent_name')
-        return 'اسم ولي الأمر لا يطابق قواعد اشتقاق الرمز — لازم حرفين لاتينيين على الأقل.'
+        return 'اسم ولي الأمر لا يطابق قواعد اشتقاق الرمز — يجب أن يحتوي على حرفين لاتينيين على الأقل.'
       return 'الاسم لا يطابق قواعد اشتقاق الرمز.'
     case 'UNSUPPORTED_VALUE':
       return label ? `قيمة «${label}» غير مدعومة.` : 'قيمة غير مدعومة.'
@@ -121,11 +121,11 @@ export function previewRowErrorMessage(error: { code: string; field: string }): 
     case 'STATUS_UNSUPPORTED':
       return 'لا توجد قائمة حالات معتمدة للمواعيد.'
     case 'BRANCH_REQUIRES_LINKAGE':
-      return 'الفرع لازم يتحدد من الربط الصريح.'
+      return 'يجب تحديد الفرع من الربط الصريح.'
     case 'SPECIALIST_REQUIRES_LINKAGE':
-      return 'الأخصائي لازم يتحدد من الربط الصريح.'
+      return 'يجب تحديد الأخصائي من الربط الصريح.'
     case 'APPOINTMENT_LINKAGE_REQUIRED':
-      return 'الموعد لازم يتربط بطفل موجود.'
+      return 'يجب ربط الموعد بطفل موجود.'
     case 'PARENT_NOT_FOUND':
       return 'حساب ولي الأمر المربوط غير متاح.'
     case 'CHILD_NOT_FOUND':
@@ -137,9 +137,9 @@ export function previewRowErrorMessage(error: { code: string; field: string }): 
     case 'KNOWLEDGE_SOURCE_NOT_FOUND':
       return 'لا يوجد مصدر معرفة نشط يطابق هذه القيمة.'
     case 'PAPER_CONSENT_NOT_CONFIRMED':
-      return 'لازم تأكيد وجود الموافقات الورقية.'
+      return 'يجب تأكيد وجود الموافقات الورقية.'
     case 'CONSENTS_REQUIRED':
-      return 'لازم تسجيل كل الموافقات الورقية المطلوبة.'
+      return 'يجب تسجيل كل الموافقات الورقية المطلوبة.'
     case 'CONSENT_TYPES_NOT_CONFIGURED':
       return 'لا توجد أنواع موافقات مطلوبة معتمدة.'
     case 'CONSENT_DUPLICATE':
@@ -147,7 +147,7 @@ export function previewRowErrorMessage(error: { code: string; field: string }): 
     case 'CONSENT_TYPE_INVALID':
       return 'واحد أو أكثر من الموافقات لا يطابق نوعًا معتمدًا.'
     case 'CONSENTS_INCOMPLETE':
-      return 'لازم تسجيل كل الموافقات المطلوبة.'
+      return 'يجب تسجيل كل الموافقات المطلوبة.'
     case 'CONSENT_DATE_INVALID':
       return 'تاريخ قبول الموافقة لا يمكن أن يكون في المستقبل.'
     case 'IMPORT_NAME_ROW_UNKNOWN':
@@ -169,7 +169,7 @@ export function previewNoticeMessage(notice: string): string | null {
     case 'Child and parent names are used only to derive the system child code; they are never stored, logged, or returned.':
       return 'أسماء الطفل وولي الأمر تُستخدم لاشتقاق رمز الطفل فقط، ولا تُخزَّن ولا تُسجَّل ولا تُعرض.'
     case 'Transient names supplied for registration rows must be supplied again at confirmation; they are never retained.':
-      return 'الأسماء المؤقتة لصفوف التسجيل لازم تُدخل تاني عند التأكيد، لأنها لا تُحفظ.'
+      return 'يجب إدخال الأسماء المؤقتة لصفوف التسجيل مرة أخرى عند التأكيد، لأنها لا تُحفظ.'
     case 'Parent linkage is optional; a child may be created without a parent account.':
       return 'ربط ولي الأمر اختياري؛ يمكن إنشاء الطفل بدون حساب ولي أمر.'
     case 'No child-level duplicate identity key is approved; only system codes, consents, and import-session idempotency are enforced.':
@@ -232,9 +232,9 @@ export function apiErrorMessage(err: ApiError): string {
     case 'CASE_ALREADY_ASSIGNED':
       return 'الحالة مُسندة بالفعل.'
     case 'CHILD_NAME_UNCONFIRMABLE':
-      return 'كل اسم لازم يحتوي على حرفين لاتينيين على الأقل — رمز الطفل بيتشتق منهم.'
+      return 'يجب أن يحتوي كل اسم على حرفين لاتينيين على الأقل — يُشتق رمز الطفل منهما.'
     case 'IMPORT_ROWS_INELIGIBLE':
-      return 'في صفوف لسه غير جاهزة للاستيراد — أعد المعاينة وتأكد إن كل الصفوف جاهزة.'
+      return 'توجد صفوف غير جاهزة للاستيراد بعد — أعد المعاينة وتأكد من أن كل الصفوف جاهزة.'
     case 'IMPORT_RECORD_UNSUPPORTED':
       return 'الملف يحتوي على نوع سجل لا يمكن استيراده.'
     case 'CONSENT_TYPES_NOT_CONFIGURED':
@@ -244,7 +244,7 @@ export function apiErrorMessage(err: ApiError): string {
     case 'CONSENT_TYPE_INVALID':
       return 'واحد أو أكثر من الموافقات لا يطابق نوعًا معتمدًا.'
     case 'CONSENTS_INCOMPLETE':
-      return 'لازم تسجيل كل الموافقات المطلوبة.'
+      return 'يجب تسجيل كل الموافقات المطلوبة.'
     case 'CONSENT_DATE_INVALID':
       return 'تاريخ قبول الموافقة لا يمكن أن يكون في المستقبل.'
     default:
