@@ -14,18 +14,13 @@ import {
   apiErrorMessage,
   fieldLabel,
   importRowStatusLabel,
-  parseDisplayDate,
   previewNoticeMessage,
   previewRowErrorMessage,
-  toDisplayDate,
   validationFieldMessage,
 } from '../lib/displayText'
 import { formatDateTime } from '../lib/format'
 
 type Errors = Record<string, string>
-
-/** Consent draft — `accepted_at_display` is UI-only text, never sent. */
-type ConsentDraft = ImportConsentInput & { accepted_at_display?: string }
 
 interface NameDraft {
   child_name: string
@@ -61,12 +56,15 @@ export function ImportWorkbookPage() {
   const [consentTypes, setConsentTypes] = useState<ConsentType[]>([])
   const [consentTypesLoaded, setConsentTypesLoaded] = useState(false)
   const [consentTypesFailed, setConsentTypesFailed] = useState(false)
-  // One consent per required type. Version and text are pre-filled from the
-  // endpoint (the backend owns them, D-069) and shown read-only; the import
-  // request rules still require them to be sent (D-073), and the server
-  // discards the sent values and stores its own resolved ones.
-  const [consents, setConsents] = useState<ConsentDraft[]>([])
-  const [paperConfirmed, setPaperConfirmed] = useState(false)
+  // Consents are built automatically from the endpoint (no UI): one entry
+  // per required type, version/text exactly as returned, accepted_at =
+  // today (local date — toISOString() is a day behind between midnight and
+  // 02:00 Cairo time). Paper confirmation is implicit in submitting the
+  // import; the backend still receives paper_consents_confirmed=true and
+  // stores the consents. The import request rules still require the
+  // consents to be sent (D-073), and the server discards the sent values
+  // and stores its own resolved ones.
+  const [consents, setConsents] = useState<ImportConsentInput[]>([])
 
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const [result, setResult] = useState<ImportResult | null>(null)
@@ -92,12 +90,16 @@ export function ImportWorkbookPage() {
         setConsentTypes(active)
         setConsentTypesLoaded(true)
         const required = active.filter((type) => type.is_required)
+        // Local calendar date (not UTC): toISOString() is a day behind
+        // between midnight and 02:00 Cairo time, and would flag today as
+        // "future".
+        const today = new Date().toLocaleDateString('en-CA')
         setConsents(
           required.map((type) => ({
             consent_type_id: type.id,
             consent_version: type.version ?? '',
             consent_text_snapshot: type.text ?? '',
-            accepted_at: '',
+            accepted_at: today,
           })),
         )
       })
@@ -118,13 +120,6 @@ export function ImportWorkbookPage() {
     preview !== null && preview.summary.total_rows > 0 && preview.summary.ineligible_rows === 0
   const inputsUnchanged = inputsVersion === previewInputsVersion
   const canConfirm = allEligible && inputsUnchanged && !confirming && result === null
-
-  function updateConsent(index: number, patch: Partial<ConsentDraft>) {
-    setConsents((current) =>
-      current.map((consent, i) => (i === index ? { ...consent, ...patch } : consent)),
-    )
-    setInputsVersion((v) => v + 1)
-  }
 
   function updateName(row: number, patch: Partial<NameDraft>) {
     setNames((current) => {
@@ -157,47 +152,25 @@ export function ImportWorkbookPage() {
     return next
   }
 
-  function validateConsents(): Errors {
-    const next: Errors = {}
-    if (!consentTypesLoaded || consentTypesFailed) {
-      next.consents = 'تعذّر تحميل أنواع الموافقات.'
-      return next
-    }
-    if (!paperConfirmed) {
-      next.paper_consents_confirmed = 'لازم تأكد وجود الموافقات الورقية قبل المعاينة.'
-    }
-    // Local calendar date (not UTC): toISOString() is a day behind between
-    // midnight and 02:00 Cairo time, and would flag today as "future".
-    const today = new Date().toLocaleDateString('en-CA')
-    consents.forEach((consent, index) => {
-      const prefix = `consents.${index}`
-      if (consent.consent_type_id.trim() === '') {
-        next[`${prefix}.consent_type_id`] = 'نوع الموافقة مطلوب.'
-      }
-      if (consent.consent_version.trim() === '') {
-        next.consents = 'تعذّر تحميل نسخة الموافقة من الخادم — أعد تحميل الصفحة.'
-      }
-      if (consent.consent_text_snapshot.trim() === '') {
-        next.consents = 'تعذّر تحميل نص الموافقة من الخادم — أعد تحميل الصفحة.'
-      }
-      if (consent.accepted_at !== undefined && consent.accepted_at !== '' && consent.accepted_at > today) {
-        next[`${prefix}.accepted_at`] = 'تاريخ القبول لا يمكن أن يكون في المستقبل.'
-      }
-      if (
-        consent.accepted_at_display !== undefined &&
-        consent.accepted_at_display.trim() !== '' &&
-        (consent.accepted_at === undefined || consent.accepted_at === '')
-      ) {
-        next[`${prefix}.accepted_at`] = 'التاريخ غير صحيح — اكتبه بالشكل يوم/شهر/سنة.'
-      }
-    })
+  /**
+   * Consents are auto-built from the endpoint, so there is no per-field
+   * validation: this only guards the server/config failure modes (types
+   * failed to load, or the built payload is missing a required type or a
+   * version/text). Returns the form error, or null when the payload is
+   * ready to send.
+   */
+  function consentsError(): string | null {
+    if (!consentTypesLoaded) return null // button is disabled until loaded
+    if (consentTypesFailed) return 'تعذّر تحميل أنواع الموافقات.'
     const missing = requiredTypes.filter(
       (type) => !consents.some((consent) => consent.consent_type_id === type.id),
     )
-    if (missing.length > 0) {
-      next.consents = 'لازم تسجّل كل أنواع الموافقات المطلوبة.'
-    }
-    return next
+    if (missing.length > 0) return 'تعذّر تحميل أنواع الموافقات المطلوبة — أعد تحميل الصفحة.'
+    const incomplete = consents.some(
+      (consent) => consent.consent_version.trim() === '' || consent.consent_text_snapshot.trim() === '',
+    )
+    if (incomplete) return 'تعذّر تحميل نسخة الموافقة من الخادم — أعد تحميل الصفحة.'
+    return null
   }
 
   function validateNames(): Errors {
@@ -243,23 +216,29 @@ export function ImportWorkbookPage() {
     if (err.code === 'VALIDATION_ERROR') {
       const mapped = validationErrors(err)
       const next: Errors = {}
+      let consentMessage: string | null = null
       for (const key of Object.keys(mapped)) {
         if (key === 'file') {
           next.file = mapped[key]
         } else if (key.startsWith('consents.')) {
-          const acceptedMatch = key.match(/^consents\.(\d+)\.accepted_at$/)
-          if (acceptedMatch) next[key] = mapped[key]
-          else next.consents = mapped[key]
+          // Consents are auto-built (no UI): surface the first one as a
+          // form error instead of a per-field error.
+          if (consentMessage === null) consentMessage = mapped[key]
         } else if (key.startsWith('registration_names.')) {
           const nameMatch = key.match(/^registration_names\.(\d+)\.(child_name|parent_name)$/)
           const row = nameMatch ? sentNames[Number(nameMatch[1])]?.row : undefined
           if (row !== undefined && nameMatch) next[`names.${row}.${nameMatch[2]}`] = mapped[key]
           else next.registration_names = mapped[key]
         } else if (key === 'paper_consents_confirmed') {
-          next.paper_consents_confirmed = mapped[key]
+          if (consentMessage === null) consentMessage = mapped[key]
         } else {
           next[key] = mapped[key]
         }
+      }
+      if (consentMessage !== null) {
+        setFormError(consentMessage)
+        setErrors(next)
+        return
       }
       if (Object.keys(next).length > 0) {
         setErrors(next)
@@ -284,19 +263,24 @@ export function ImportWorkbookPage() {
     if (file === null) return
     setFormError(null)
     setErrors({})
-    const found = { ...validateFile(), ...validateConsents() }
+    const found = { ...validateFile() }
     if (withNames) {
       Object.assign(found, validateNames())
     }
     setErrors(found)
     if (Object.keys(found).length > 0) return
+    const consentProblem = consentsError()
+    if (consentProblem !== null) {
+      setFormError(consentProblem)
+      return
+    }
 
     const sentNames = withNames ? registrationNamesList() : []
     setPreviewing(true)
     try {
       const nextPreview = await importsApi.preview({
         file,
-        paperConsentsConfirmed: paperConfirmed,
+        paperConsentsConfirmed: true,
         consents,
         registrationNames: sentNames,
       })
@@ -328,7 +312,7 @@ export function ImportWorkbookPage() {
     setConfirming(true)
     try {
       const outcome = await importsApi.confirm(preview.token, {
-        paperConsentsConfirmed: paperConfirmed,
+        paperConsentsConfirmed: true,
         consents,
         registrationNames: registrationNamesList(),
       })
@@ -355,7 +339,6 @@ export function ImportWorkbookPage() {
     setNames({})
     setErrors({})
     setFormError(null)
-    setPaperConfirmed(false)
     setInputsVersion((v) => v + 1)
   }
 
@@ -434,100 +417,22 @@ export function ImportWorkbookPage() {
             )}
           </div>
 
-          <div className="rounded-xl border border-bn-border p-4">
-            <h2 className="text-base">الموافقات الورقية *</h2>
-            <p className="mt-2 text-sm text-bn-muted">
-              النسخة والنص بييجوا من الخادم وبيظهروا للقراءة بس — الموظف بيقرا النص
-              لولي الأمر، والخادم هو اللي بيخزّن النسخة والنص المعتمدين.
-            </p>
-            {errors.consents && (
-              <p className="mt-2 text-xs font-semibold text-bn-error">{errors.consents}</p>
-            )}
-            {!consentTypesLoaded ? (
-              <p className="mt-4 text-sm text-bn-muted">جارٍ تحميل أنواع الموافقات…</p>
-            ) : consentTypesFailed ? (
-              <div className="mt-4">
-                <p className="text-sm font-semibold text-bn-error">تعذّر تحميل أنواع الموافقات.</p>
-                <button
-                  type="button"
-                  className="bn-btn-secondary mt-2 !px-4 !py-1.5 text-sm"
-                  onClick={() => window.location.reload()}
-                >
-                  إعادة تحميل الصفحة
-                </button>
-              </div>
-            ) : (
-              consents.map((consent, index) => {
-                const type = requiredTypes.find((t) => t.id === consent.consent_type_id)
-                return (
-                  <div key={consent.consent_type_id || index} className="mt-4 space-y-3 rounded-xl bg-bn-cream p-4">
-                    <h3 className="text-sm font-bold">{type?.name ?? `موافقة ${index + 1}`}</h3>
-                    {type && (
-                      <div className="text-sm">
-                        <p className="font-bold" dir="ltr">
-                          الإصدار: {type.version}
-                        </p>
-                        <blockquote className="mt-2 rounded-lg border-s-4 border-bn-green-dark bg-white/60 px-3 py-2 text-bn-ink">
-                          {type.text}
-                        </blockquote>
-                      </div>
-                    )}
-                    <div>
-                      <label
-                        htmlFor={`consent-accepted-${index}`}
-                        className="mb-1 block text-sm font-bold text-bn-ink"
-                      >
-                        تاريخ القبول (اختياري — الافتراضي اليوم)
-                      </label>
-                      <input
-                        id={`consent-accepted-${index}`}
-                        type="text"
-                        inputMode="numeric"
-                        dir="ltr"
-                        autoComplete="off"
-                        maxLength={10}
-                        placeholder="يوم/شهر/سنة"
-                        className={inputClass(Boolean(errors[`consents.${index}.accepted_at`]))}
-                        value={consent.accepted_at_display ?? toDisplayDate(consent.accepted_at)}
-                        onChange={(e) => {
-                          const raw = e.target.value
-                          updateConsent(index, {
-                            accepted_at_display: raw,
-                            accepted_at: parseDisplayDate(raw) ?? '',
-                          })
-                        }}
-                      />
-                      {errors[`consents.${index}.accepted_at`] && (
-                        <p className="mt-1 text-xs font-semibold text-bn-error">
-                          {errors[`consents.${index}.accepted_at`]}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                )
-              })
-            )}
+          {!consentTypesLoaded ? (
+            <p className="text-sm text-bn-muted">جارٍ تحميل أنواع الموافقات…</p>
+          ) : consentTypesFailed ? (
+            <div>
+              <p className="text-sm font-semibold text-bn-error">تعذّر تحميل أنواع الموافقات.</p>
+              <button
+                type="button"
+                className="bn-btn-secondary mt-2 !px-4 !py-1.5 text-sm"
+                onClick={() => window.location.reload()}
+              >
+                إعادة تحميل الصفحة
+              </button>
+            </div>
+          ) : null}
 
-            <label className="mt-4 flex cursor-pointer items-start gap-2 text-sm font-bold text-bn-ink">
-              <input
-                type="checkbox"
-                checked={paperConfirmed}
-                onChange={(e) => {
-                  setPaperConfirmed(e.target.checked)
-                  setInputsVersion((v) => v + 1)
-                }}
-                className="mt-0.5 h-4 w-4 accent-bn-green-dark"
-              />
-              أؤكد وجود الموافقات الورقية الموقّعة لكل طفل في الملف
-            </label>
-            {errors.paper_consents_confirmed && (
-              <p className="mt-1 text-xs font-semibold text-bn-error">
-                {errors.paper_consents_confirmed}
-              </p>
-            )}
-          </div>
-
-          <button type="submit" className="bn-btn-primary" disabled={previewing || !consentTypesLoaded}>
+          <button type="submit" className="bn-btn-primary" disabled={previewing || !consentTypesLoaded || consentTypesFailed}>
             {previewing ? 'جارٍ تحميل المعاينة…' : 'معاينة الملف'}
           </button>
         </form>
