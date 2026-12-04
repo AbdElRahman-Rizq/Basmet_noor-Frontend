@@ -145,7 +145,7 @@ export function ImportWorkbookPage() {
     if (file === null) {
       next.file = 'اختر ملف إكسل أولًا.'
     } else if (!/\.xlsx?m$/i.test(file.name)) {
-      next.file = 'الملف لازم يكون بصيغة إكسل (.xlsm أو .xlsx).'
+      next.file = 'يجب أن يكون الملف بصيغة إكسل (.xlsm أو .xlsx).'
     } else if (file.size > MAX_FILE_BYTES) {
       next.file = 'حجم الملف لا يزيد عن 10 ميجابايت.'
     }
@@ -186,7 +186,7 @@ export function ImportWorkbookPage() {
           next[fieldKey] = 'الاسم لا يزيد عن 120 حرفًا.'
         } else if (latinLetterCount(value) < 2) {
           next[fieldKey] =
-            'الاسم لازم يحتوي على حرفين لاتينيين على الأقل — رمز الطفل بيتشتق منهم.'
+            'يجب أن يحتوي الاسم على حرفين لاتينيين على الأقل — يُشتق رمز الطفل منهما.'
         }
       }
     }
@@ -323,7 +323,7 @@ export function ImportWorkbookPage() {
       } else if (err instanceof ApiError && err.status === 409) {
         setFormError('تم تأكيد هذا الاستيراد من قبل.')
       } else if (err instanceof ApiError && err.code === 'IMPORT_ROWS_INELIGIBLE') {
-        setFormError('في صفوف لسه غير جاهزة للاستيراد — أعد المعاينة بالأسماء وتأكد إن كل الصفوف جاهزة.')
+        setFormError('توجد صفوف غير جاهزة للاستيراد بعد — أعد المعاينة بالأسماء وتأكد من أن كل الصفوف جاهزة.')
       } else {
         handleApiError(err, registrationNamesList())
       }
@@ -376,9 +376,7 @@ export function ImportWorkbookPage() {
         </Link>
         <h1 className="mt-4 text-xl">استيراد أطفال من ملف إكسل</h1>
         <p className="mt-2 text-sm text-bn-muted">
-          ارفع ملف الاستمارة (.xlsm أو .xlsx) لمعاينته أولًا — مفيش حاجة بتتسجّل غير بعد
-          ما تراجع الصفوف وتأكد الاستيراد بنفسك. الأسماء اللي بتدخلها هنا بتتستخدم
-          لاشتقاق رمز الطفل بس، ولا بتتخزّن ولا بتظهر بعد الاستيراد.
+          ارفع ملف الاستمارة (.xlsm أو .xlsx) لمعاينته أولًا — لا يُسجَّل أي شيء إلا بعد أن تراجع الصفوف وتؤكد الاستيراد بنفسك. الأسماء التي تُدخلها هنا تُستخدم لاشتقاق رمز الطفل فقط، ولا تُخزَّن ولا تظهر بعد الاستيراد.
         </p>
 
         {formError && (
@@ -543,9 +541,7 @@ export function ImportWorkbookPage() {
         <div className="bn-card p-6">
           <h2 className="text-xl">أسماء التسجيل (مؤقتة)</h2>
           <p className="mt-2 text-sm text-bn-muted">
-            ملف الاستمارة مفيهوش اسم ولي الأمر، فاكتب اسم الطفل واسم ولي الأمر بالإنجليزية
-            لكل صف تسجيل — الأسماء دي لاشتقاق رمز الطفل بس، ولا بتتخزّن ولا بتظهر بعد
-            الاستيراد. وكل اسم لازم يحتوي على حرفين لاتينيين على الأقل.
+            لا يتضمن ملف الاستمارة اسم ولي الأمر، فاكتب اسم الطفل واسم ولي الأمر بالإنجليزية لكل صف تسجيل — تُستخدم هذه الأسماء لاشتقاق رمز الطفل فقط، ولا تُخزَّن ولا تظهر بعد الاستيراد. ويجب أن يحتوي كل اسم على حرفين لاتينيين على الأقل.
           </p>
           <form onSubmit={(e) => void handleRepreview(e)} noValidate className="mt-4 space-y-4">
             {registrationRows.map((row) => {
@@ -613,19 +609,16 @@ export function ImportWorkbookPage() {
         <div className="bn-card p-6">
           <h2 className="text-xl">تأكيد الاستيراد</h2>
           <p className="mt-2 text-sm text-bn-muted">
-            التأكيد خطوة منفصلة وصريحة: الاستيراد بيتم في عملية واحدة، ولو أي صف غير
-            جاهز الاستيراد كله بيترفض. الأسماء بتتبعت تاني مع التأكيد لأنها مش بتتحفظ
-            بين المعاينة والتأكيد.
+            التأكيد خطوة منفصلة وصريحة: يتم الاستيراد في عملية واحدة، وإذا كان أي صف غير جاهز يُرفض الاستيراد كله. تُرسل الأسماء مرة أخرى مع التأكيد لأنها لا تُحفظ بين المعاينة والتأكيد.
           </p>
           {!allEligible && (
             <p className="mt-2 text-sm font-semibold text-bn-error">
-              لسه في صفوف غير جاهزة — راجع أسبابها فوق، ولو السبب اسم ناقص اكتب
-              الأسماء وأعد المعاينة.
+              ما زالت توجد صفوف غير جاهزة — راجع أسبابها أعلاه، وإذا كان السبب اسمًا ناقصًا فاكتب الأسماء وأعد المعاينة.
             </p>
           )}
           {allEligible && !inputsUnchanged && (
             <p className="mt-2 text-sm font-semibold text-bn-error">
-              اتغيّرت بيانات بعد آخر معاينة — أعد المعاينة قبل التأكيد.
+              تغيّرت البيانات بعد آخر معاينة — أعد المعاينة قبل التأكيد.
             </p>
           )}
           <form onSubmit={(e) => void handleConfirm(e)} className="mt-4">
@@ -651,7 +644,7 @@ export function ImportWorkbookPage() {
             ))}
           </div>
           <p className="mt-4 text-sm text-bn-muted">
-            الأطفال الجدد ظاهرين في قائمة الأطفال بأكوادهم.
+            تظهر الأطفال الجدد في قائمة الأطفال بأكوادهم.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
             <Link to="/children" className="bn-btn-primary !px-5 !py-2 text-sm">
