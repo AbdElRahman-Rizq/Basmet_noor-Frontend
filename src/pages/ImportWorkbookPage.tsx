@@ -3,8 +3,8 @@ import type { ChangeEvent, FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError, consentTypesApi, importsApi } from '../api'
 import type {
-  ConsentInput,
   ConsentType,
+  ImportConsentInput,
   ImportPreview,
   ImportRegistrationName,
   ImportResult,
@@ -25,7 +25,7 @@ import { formatDateTime } from '../lib/format'
 type Errors = Record<string, string>
 
 /** Consent draft — `accepted_at_display` is UI-only text, never sent. */
-type ConsentDraft = ConsentInput & { accepted_at_display?: string }
+type ConsentDraft = ImportConsentInput & { accepted_at_display?: string }
 
 interface NameDraft {
   child_name: string

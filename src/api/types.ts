@@ -150,6 +150,20 @@ export interface ConsentInput {
 }
 
 /**
+ * One consent entry of the workbook import preview/confirm requests.
+ * Unlike direct create, the import request rules still require
+ * `consent_version` / `consent_text_snapshot` to be sent (D-073) — the
+ * server discards them and stores its own resolved values. The UI
+ * pre-fills them from GET /consent-types; staff never types them.
+ */
+export interface ImportConsentInput {
+  consent_type_id: string
+  consent_version: string
+  consent_text_snapshot: string
+  accepted_at?: string
+}
+
+/**
  * POST /children body (RegisterChildRequest, verified from backend code).
  * `child_name` / `parent_name` are request-only: used to derive `child_code`,
  * never stored or returned. `parent_id` may be omitted (D-057).

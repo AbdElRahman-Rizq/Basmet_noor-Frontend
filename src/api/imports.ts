@@ -1,6 +1,6 @@
 import { api } from './client'
 import type {
-  ConsentInput,
+  ImportConsentInput,
   ImportPreview,
   ImportRegistrationName,
   ImportResult,
@@ -9,13 +9,13 @@ import type {
 export interface ImportPreviewInput {
   file: File
   paperConsentsConfirmed: boolean
-  consents: ConsentInput[]
+  consents: ImportConsentInput[]
   registrationNames: ImportRegistrationName[]
 }
 
 export interface ImportConfirmInput {
   paperConsentsConfirmed: boolean
-  consents: ConsentInput[]
+  consents: ImportConsentInput[]
   registrationNames: ImportRegistrationName[]
 }
 
